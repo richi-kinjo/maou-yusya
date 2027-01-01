@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>魔王対勇者</title>
+<meta name="claude:search" content="勇者3人（戦士・騎士・僧侶）と魔王1人が戦う、ターン制のカードとサイコロのボードゲーム。半円の卓を囲む3Dの1人称視点で、手札のカードと道具を使って遊ぶ。席ごとに人かCPUを選べる。夜の部屋でランプが赤い卓を照らす見た目。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{--night:#1d1216;--panel:#2a1a20;--cream:#fff3dc;--dim:#c9b3a4;--teal:#4fd0c0;--red:#e0503f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--cream);color-scheme:dark;font:500 15px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans CJK JP",sans-serif;overflow:hidden}
+button{font:inherit;font-weight:700;color:inherit;border:0;border-radius:12px;cursor:pointer;min-height:44px;padding:0 14px;background:#46303a;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--teal);color:#062520;font-weight:900}
+button.hot{background:var(--red);color:#fff}
+p,h1,h2{margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{height:100%;display:flex;flex-direction:column}
+#scene{position:relative;flex:1 1 0;min-height:200px;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#top{position:absolute;inset:0 0 auto;padding:8px 12px;display:flex;gap:6px;align-items:center;justify-content:space-between;pointer-events:none}
+#top button{pointer-events:auto;background:#0e080acc;font-size:14px;padding:0 12px}
+#round{font-weight:900}
+#say{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);max-width:94%;width:max-content;padding:4px 14px;border-radius:14px;background:#0e080ae0;text-align:center;font-size:14px;pointer-events:none}
+.tag{position:absolute;left:0;top:0;min-height:0;padding:4px 10px 6px;border-radius:12px;background:#0e080ad9;text-align:left;font-size:13px;line-height:1.3;width:104px}
+.tag.on{box-shadow:0 0 0 2px var(--teal)}
+.tag.ghost{opacity:.75}
+.tag b{display:flex;justify-content:space-between;font-weight:900}
+.bar{display:block;height:6px;border-radius:9px;background:#5b3a42;margin-top:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal);transition:width .3s}
+.tag.boss .bar i{background:var(--red)}
+.tag small{display:block;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.num{position:absolute;left:0;top:0;font-size:34px;font-weight:900;color:#ff6a55;text-shadow:0 2px 0 #1d1216,0 0 8px #1d1216;pointer-events:none;animation:up 1s ease-out forwards}
+.num.heal{color:#7ff0c9}
+@keyframes up{from{margin-top:10px}70%{opacity:1}to{margin-top:-34px;opacity:0}}
+#shown{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:12px;align-items:center;width:min(330px,90%);padding:12px 14px;border-radius:16px;background:#fffaf0;color:#2a1a1e;box-shadow:0 10px 30px #000a;pointer-events:none}
+#shown b{display:block;font-size:18px;font-weight:900;line-height:1.25}
+#shown u{flex:none;width:44px;height:58px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:900;text-decoration:none}
+</style>
+<main>
+<section id="scene">
+<canvas id="c" aria-label="半円の卓を囲む3Dの部屋。ドラッグで見回せる"></canvas>
+<div id="tags"></div><div id="nums"></div>
+<div id="top"><span id="round"></span><span><button id="bView">視点</button> <button id="bSpeed">ふつう</button> <button id="bMenu">メニュー</button></span></div>
+<div id="shown" hidden></div>
+<p id="say" aria-live="polite"></p>
+</section>
+<style>
+#panel{flex:none;background:var(--panel);padding:8px 0 calc(10px + env(safe-area-inset-bottom,0px));position:relative}
+#stat{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:0 12px;min-height:44px;font-weight:700}
+.die{width:30px;height:30px;padding:0;min-height:0;border-radius:7px;background:#fff8ea;color:#2a1a1e;font-weight:900;font-size:17px;display:inline-grid;place-items:center}
+#stat .acts{margin-left:auto}
+#btns{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px 0}
+#btns button{flex:1 1 auto}
+#hand{display:flex;gap:8px;overflow-x:auto;padding:8px 12px 4px;scrollbar-width:thin}
+.card{flex:none;width:122px;height:158px;padding:0;border-radius:11px;background:#fffaf0;color:#2a1a1e;text-align:left;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;font-weight:500}
+.card .h{display:flex;align-items:center;gap:6px;padding:5px 8px;color:#fff;font-weight:900;line-height:1.2;font-size:14px;min-height:40px}
+.card .h i{flex:none;font-style:normal;font-size:19px}
+.card .x{padding:5px 8px;font-size:13px;line-height:1.42;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.card .k{margin-top:auto;padding:0 8px 5px;font-size:13px;font-weight:700;color:#7a5a50;display:block}
+.card.no{filter:brightness(.6)}
+.card.sel{outline:4px solid var(--teal);outline-offset:-4px}
+#detail{position:absolute;inset:auto 8px 100%;margin-bottom:6px;padding:12px 14px;border-radius:16px;background:#fffaf0;color:#2a1a1e;box-shadow:0 8px 26px #000a;z-index:3}
+#detail h2{font-size:18px;font-weight:900;padding-right:44px}
+#detail .plus{margin-top:4px;font-weight:700;color:#0c6b60}
+#detail .plus.off{color:#8d7368}
+#detail .warn{color:#b32b1d;font-weight:700}
+#detail .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#detail .acts button{flex:1 1 auto;background:#e6d6bf}
+#detail .acts button.go{background:#12806f;color:#fff}
+#detail .close{position:absolute;right:6px;top:6px;background:none;width:44px;padding:0}
+@media(min-width:800px){#hand{justify-content:safe center}#stat,#btns{max-width:900px;margin-inline:auto}#btns button{flex:0 1 auto}#btns{justify-content:center}#detail{left:50%;right:auto;width:520px;transform:translateX(-50%)}}
+@media(max-height:620px){.card{height:132px}.card .x{-webkit-line-clamp:4}#scene{min-height:150px}}
+</style>
+<section id="panel" hidden>
+<div id="detail" hidden></div>
+<div id="stat"></div>
+<div id="btns"></div>
+<div id="hand"></div>
+</section>
+</main>
+<style>
+.over{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:16px;background:#120a0dd1;overflow-y:auto}
+.box{width:min(560px,100%);padding:20px;border-radius:20px;background:var(--panel);box-shadow:0 16px 50px #000a}
+.box h1{font-size:clamp(34px,10vw,48px);font-weight:900;line-height:1.05}
+.box h2{font-size:20px;font-weight:900;margin-bottom:8px}
+.seat{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #4a323b}
+.seat div:first-child{flex:1}
+.seat b{font-size:17px;font-weight:900;display:block;line-height:1.3}
+.seat small{font-size:13px;color:var(--dim);display:block;line-height:1.4}
+.seg{display:flex;flex:none;background:#160d11;border-radius:12px;padding:3px}
+.seg button{background:none;min-width:56px;padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--cream);color:var(--night)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.row button{flex:1 1 auto}
+.list{max-height:56vh;overflow-y:auto;margin-top:6px}
+.list p{padding:4px 0;border-top:1px solid #4a323b}
+.pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:60vh;overflow-y:auto}
+.note{color:var(--dim);font-size:14px;margin-top:8px}
+</style>
+<div class="over" id="start"><div class="box">
+<h1>魔王対勇者</h1>
+<p class="note">サイコロの目でカードを使って、勇者3人と魔王が戦うゲーム。テスト版</p>
+<div id="netBox" hidden><div class="row"><button class="go" data-o="create">部屋を建てる</button><button class="go" data-o="join">部屋に入る</button></div><div class="row"><button data-o="back" id="bBack" hidden>さっきの部屋に戻る</button></div><p class="note" id="netMsg">それぞれのスマホから、同じ部屋に入って遊ぶ</p><h2 style="margin-top:18px">1台で遊ぶ</h2></div>
+<div id="seats" style="margin-top:12px"></div>
+<p class="note" id="seatNote"></p>
+<div class="row"><button class="go" id="bStart">はじめる</button><button id="bResume" hidden>続きから</button><button id="bRule">遊び方</button></div>
+</div></div>
+<div class="over" id="lobby" hidden><div class="box"><h2 id="lobT"></h2><p class="note">このパスワードを友達に送ってね</p><div id="lobS" style="margin-top:10px"></div><p class="note" id="lobP"></p><div class="row"><button class="go" id="bGo">ゲームを始める</button><button id="bLeave">部屋を出る</button></div></div></div>
+<style>.fld{display:block;margin-top:10px;font-weight:700}.fld input{display:block;width:100%;margin-top:4px;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid #6a4b56;background:#160d11;color:var(--cream);font:700 17px/1.2 inherit;font-family:inherit}.fld input:focus{outline:3px solid var(--teal)}</style>
+<div class="over" id="modal" hidden><div class="box" id="mbox" role="dialog"></div></div>
+<script src="cards.js"></script>
+<script src="engine.js"></script>
+<script src="scene.js"></script>
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const X=Engine(CARD,DECKS,TOOLS,JOBS),B=X.B,sc=Scene($('c'));
+const COL={'攻撃':'#c93f45','守り':'#2f74b5','回復':'#2c8a78','復活':'#b9862a','強化':'#b0601f','手札':'#6d5a50','反撃':'#7b3f8c','妨害':'#4b3a63','道具':'#8a6a2c'};
+const SEATN=['席A','席B','席C',''];
+let G=null,viewer=0,shown=[],sel=null,busy=true,fast=false,game=0,pass=false,cfg={'戦士':true,'騎士':false,'僧侶':false,'魔王':false};
+const KEY='maou-v1',save=()=>{if(room)return;try{G&&!G.win?localStorage.setItem(KEY,JSON.stringify(G)):localStorage.removeItem(KEY)}catch(e){}},load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}};
+const wait=ms=>new Promise(r=>setTimeout(r,fast?ms*.4:ms));
+let net=null,room=null,gid='',rev=0,inbox=[],awayAt={};const JID={'戦士':'w','騎士':'k','僧侶':'p','魔王':'b'};
+const owner=i=>room?room.seat[JID[G.u[i].job]]||'':'',away=u=>!u||!room.p[u]||!room.p[u].on&&Date.now()-(awayAt[u]||Date.now())>15000;
+const who=i=>{const o=owner(i);return o&&room.p[o]?room.p[o].name:room?'CPU':''};
+const human=i=>room?owner(i)===net.uid:G.u[i].human, iRun=()=>room.host===net.uid&&away(owner(G.cur)), side=i=>i===B?'b':'h';
+
+/* ---------- はじめの画面 ---------- */
+const drawSeats=()=>{$('seats').innerHTML=['戦士','騎士','僧侶','魔王'].map(j=>`<div class="seat"><div><b>${j}　体力${JOBS[j].max}</b><small>${JOBS[j].ab}</small></div><div class="seg" role="group" aria-label="${j}を動かす人"><button data-j="${j}" data-v="1" aria-pressed="${cfg[j]}">人</button><button data-j="${j}" data-v="" aria-pressed="${!cfg[j]}">CPU</button></div></div>`).join('');
+ const h=['戦士','騎士','僧侶'].filter(j=>cfg[j]).length;$('seatNote').textContent=!h&&!cfg['魔王']?'全員CPU：見るだけのモード':h&&cfg['魔王']?'勇者と魔王が交代するときは、スマホを渡す画面が出て手札がかくれる':h>1?'1台のスマホで、勇者を順番に動かす':'残りはCPUが動かす'};
+$('seats').onclick=e=>{const b=e.target.closest('button');if(b){cfg[b.dataset.j]=!!b.dataset.v;drawSeats()}};
+drawSeats();
+const boot=g=>{G=g;game++;sel=null;pass=false;G.ev=[];shown=G.u.map(u=>({hp:u.hp,ghost:u.ghost}));
+ const h=[0,1,2,3].find(human);viewer=h===undefined?0:human(G.cur)?G.cur:h;
+ $('start').hidden=true;$('modal').hidden=true;$('panel').hidden=false;$('shown').hidden=true;sync();$('say').textContent='';if(sc){sc.st.pile=false;sc.reset();if(G.dice.length)sc.throwDice(G.dice)}loop()};
+$('bStart').onclick=()=>{const g=X.create({heroes:['戦士','騎士','僧侶'].map(job=>({job,human:cfg[job]})),boss:cfg['魔王']});boot(g)};
+$('bResume').onclick=()=>{const g=load();if(g)boot(g)};
+$('bResume').hidden=!load();
+
+/* ---------- 進行 ---------- */
+const loop=async()=>{const id=game;busy=true;render();
+ while(id===game){
+  const q=G.ev.splice(0);for(const e of q){await show(e);if(id!==game)return}
+  sync();save();
+  if(room&&inbox.length){apply(inbox.shift());continue}
+  if(G.win){await wait(700);if(id===game)result();return}
+  if(human(G.cur)){
+   if(viewer!==G.cur){const other=side(viewer)!==side(G.cur)&&human(viewer);viewer=G.cur;if(other&&!room){pass=true;passScreen()}}
+   busy=false;render();return}
+  if(room&&!iRun()){busy=false;render();return}
+  render();await wait(G.phase==='draw'?350:650);if(id!==game)return;if(room&&inbox.length)continue;
+  const a=X.cpu(G),er=X.act(G,a);if(er)X.act(G,{t:'end'});if(room)push()}};
+const doit=a=>{if(busy||room&&a.t!=='ghost'&&!human(G.cur))return;const er=X.act(G,a);if(er){$('say').textContent=er;return}sel=null;$('detail').hidden=true;$('modal').hidden=true;if(room)push();loop()};
+const show=async e=>{
+ if(e.k==='say'){$('say').textContent=e.t;await wait(e.t.includes('使った')||e.t.includes('引いた')?60:550)}
+ else if(e.k==='turn'){if(sc){sc.st.cur=e.u}tags(e.u);$('say').textContent=`${G.u[e.u].job}の番`;await wait(450)}
+ else if(e.k==='dice'){if(sc)sc.throwDice(G.dice,e.one);await wait(950)}
+ else if(e.k==='card'){const c=CARD[e.c];if(sc){sc.face(c.n,c.tool?'道':c.c,COL[c.t]);sc.fly(e.u)}
+  const mine=c.tool&&c.job===G.u[e.u].job;$('shown').innerHTML=`<u style="background:${COL[c.t]}">${c.tool?'道':c.c}</u><div><b>${esc(c.n)}</b>${esc(c.x)}${mine?`<br><b style="font-size:14px;color:#0c6b60">得意！ ${esc(c.plus)}</b>`:''}</div>`;$('shown').hidden=false;await wait(human(e.u)?900:1700);$('shown').hidden=true}
+ else if(e.k==='hit'){if(sc)sc.shake(e.u);await wait(450)}
+ else if(e.k==='dmg'||e.k==='heal'){shown[e.u].hp=Math.max(0,Math.min(G.u[e.u].max,shown[e.u].hp+(e.k==='heal'?e.n:-e.n)));num(e.u,(e.k==='heal'?'+':'-')+e.n,e.k==='heal');if(e.k==='dmg'&&sc)sc.shake(e.u);tags();await wait(420)}
+ else if(e.k==='down'){shown[e.u].ghost=true;if(sc)sc.st.units[e.u].ghost=true;tags();await wait(500)}
+ else if(e.k==='rev'){shown[e.u]={hp:G.u[e.u].hp,ghost:false};if(sc)sc.st.units[e.u].ghost=false;tags();await wait(500)}
+ else if(e.k==='miss'){num(e.u,'かわした',true);await wait(400)}};
+const num=(i,t,h)=>{const d=document.createElement('div');d.className='num'+(h?' heal':'');d.textContent=t;const p=sc&&i!==viewer&&sc.project(i)||[$('scene').clientWidth/2,$('scene').clientHeight*.72];d.style.transform=`translate(${p[0]}px,${p[1]}px) translate(-50%,0)`;$('nums').append(d);setTimeout(()=>d.remove(),1100)};
+const sync=()=>{shown=G.u.map(u=>({hp:u.hp,ghost:u.ghost}));if(sc){sc.st.units=G.u.map(u=>({job:u.job,ghost:u.ghost}));sc.st.cur=G.cur;sc.st.n=G.u.map(u=>u.hand.length)}tags()};
+
+/* ---------- 名札 ---------- */
+$('tags').innerHTML=[0,1,2,3].map(i=>`<button class="tag" id="t${i}"></button>`).join('');
+const tags=(cur=sc?sc.st.cur:G.cur)=>{[0,1,2,3].forEach(i=>{const u=G.u[i],s=shown[i],el=$('t'+i);el.className='tag'+(i===B?' boss':'')+(cur===i?' on':'')+(s.ghost?' ghost':'');
+ el.innerHTML=`<b><span>${u.job}</span><span>${s.ghost?'幽霊':s.hp}</span></b><span class="bar"><i style="width:${s.hp/u.max*100}%"></i></span>${room?`<small style="color:#fff3dc">${esc(who(i))}${owner(i)&&!room.p[owner(i)].on?'（切断中）':''}</small>`:''}${u.fx.length?`<small>${esc(u.fx.map(f=>f.n).join('・'))}</small>`:''}`;
+ el.setAttribute('aria-label',`${u.job} 体力${s.hp}。くわしく見る`)});$('round').textContent=`${G.round}周目`};
+if(sc){sc.onframe=()=>{if(!G)return;const W=$('scene').clientWidth,H=$('scene').clientHeight;[0,1,2,3].forEach(i=>{const el=$('t'+i);if(i===viewer&&!sc.st.mode){el.style.transform=`translate(12px,${H-el.offsetHeight-46}px)`;el.style.visibility='';return}const p=sc.project(i);el.style.visibility=p?'':'hidden';if(p)el.style.transform=`translate(${Math.max(6,Math.min(W-110,p[0]-52))}px,${Math.max(56,Math.min(H-90,p[1]-el.offsetHeight))}px)`})};
+ sc.st.units=['戦士','騎士','僧侶','魔王'].map(job=>({job,ghost:false}));sc.st.view=1}
+else{$('tags').style.cssText='display:flex;flex-wrap:wrap;gap:6px;padding:60px 12px';document.querySelectorAll('.tag').forEach(t=>t.style.position='static')}
+$('tags').onclick=e=>{const b=e.target.closest('.tag');if(!b||!G)return;const i=+b.id[1],u=G.u[i];
+ modal(`<h2>${u.job}　${u.ghost?'幽霊':`体力 ${u.hp} / ${u.max}`}</h2><p>${JOBS[u.job].ab}</p><p class="note">手札${u.hand.length}枚・山札${u.deck.length}枚${i<3?'・'+SEATN[i]:''}</p><div class="list">${u.fx.map(f=>`<p><b>${esc(f.n)}</b>　${fxText(f)}</p>`).join('')||'<p>今かかっている効果はない</p>'}</div><div class="row"><button data-x>とじる</button></div>`)};
+const fxText=f=>({red:`受けるダメージを毎回${f.v}減らす`,ward:`次に受けるダメージを${f.v}減らす`,cover:`${f.who==='all'?'仲間全員':G.u[f.who]&&G.u[f.who].job}をかばう（${f.v}減らす）`,atk:`${f.once?'次の攻撃':'攻撃'}のダメージ+${f.v}`,vuln:`次に受けるダメージ+${f.v}`,extra:'能力をもう1回使える',taunt:'魔王の攻撃はこの人に向かう',thorn:`ダメージを受けるたびに魔王へ${f.v}ダメージ`,spike:`攻撃してきた勇者に${f.v}ダメージ`,cost:`次の番、コスト-${f.v}`,noatk:'次の番、攻撃カードを使えない',half:'回復量が半分',regen:`次の番のはじめに${f.v}回復`,smoke:`攻撃されたとき、サイコロが${f.v}以上ならかわす`,ignore:'次の攻撃は、減らす効果を無視'}[f.k]||'');
+
+/* ---------- 手元の画面 ---------- */
+const cardH=(k,o={})=>{const c=CARD[k];return`<button class="card ${o.no?'no':''} ${o.sel?'sel':''}" data-h="${o.h}" aria-label="${esc(c.n)} ${c.tool?'道具':'コスト'+c.c}"><span class="h" style="background:${COL[c.t]}"><i>${c.tool?'道':c.c}</i>${esc(c.n)}</span><span class="x">${esc(c.x)}</span><span class="k">${c.tool?(c.job?'得意：'+c.job:'道具'):c.t}</span></button>`};
+const render=()=>{if(!G)return;const u=G.u[viewer],my=!busy&&G.cur===viewer&&!pass&&human(viewer);if(sc)sc.st.view=viewer;
+ const act=G.cur,dice=G.dice.map((d,j)=>`<span class="die">${d}</span>`).join(' ');
+ $('stat').innerHTML=`<span>${G.u[act].job}の番${room&&!human(act)?`（${esc(who(act))}）`:''}</span>${dice}${G.dice.length?`<span>使えるコスト <b style="font-size:19px">${X.avail(G)}</b></span>`:''}<span class="acts">行動 あと${G.acts}回</span>`;
+ let b='';
+ if(my&&G.phase==='draw')b=`<button class="go" data-a="own" ${u.deck.length?'':'disabled'}>${viewer===B?'魔王カード':u.job+'カード'}を引く（残り${u.deck.length}）</button><button class="go" data-a="tool" ${G.tools.length?'':'disabled'}>道具カードを引く（残り${G.tools.length}）</button>`;
+ else if(my&&G.phase==='main'){
+  if(u.job==='戦士')b+=`<button data-a="ability" ${G.used.ab?'disabled':''}>能力：攻撃力+2</button>`;
+  if(viewer!==B)X.ghosts(G).filter(g=>!G.ghostUsed[g]&&!G.spent&&(!room||human(g)||away(owner(g)))).forEach(g=>b+=`<button data-a="ghost" data-g="${g}">幽霊の${G.u[g].job}に振り直してもらう</button>`);
+  b+=`<button data-a="end" class="${G.acts?'':'go'}">番を終える</button>`}
+ if(room&&!busy&&!human(G.cur)&&G.cur!==B&&G.phase==='main'&&!G.spent&&!G.win)X.ghosts(G).filter(g=>human(g)&&!G.ghostUsed[g]).forEach(g=>b+=`<button class="go" data-a="ghost" data-g="${g}">幽霊の力：${G.u[G.cur].job}のサイコロを振り直す</button>`);
+ $('btns').innerHTML=b;
+ const hide=pass||!human(viewer);
+ $('hand').innerHTML=hide?'':u.hand.map((k,h)=>cardH(k,{h,sel:my&&sel===h,no:my&&G.phase==='main'&&!!X.why(G,k)})).join('');
+ detail(my);
+ if(my&&G.pend)pend()};
+const detail=my=>{const u=G.u[viewer],k=my&&sel!==null?u.hand[sel]:null,d=$('detail');if(!k){d.hidden=true;return}
+ const c=CARD[k],w=G.phase==='main'?X.why(G,k):'先にカードを引いてね',t=X.targets(G,viewer,k),mine=c.tool&&c.job===u.job;let a='';
+ if(!w){if(!t)a+=`<button class="go" data-p>使う</button>`;
+  else if(c.tg==='disc')a+=`<button class="go" data-disc>捨て札から選ぶ</button>`;
+  else if(c.tg==='die')a+=t.map(j=>`<button class="go" data-p="${j}">${G.dice[j]}の目を振り直す</button>`).join('');
+  else a+=t.map(i=>`<button class="go" data-p="${i}">${t.length===1&&i===B?'使う':i===viewer?'自分に使う':G.u[i].job+'に使う'}</button>`).join('')}
+ if(G.phase==='main'&&G.acts){const l=viewer===B?X.aim(G):[B];a+=l.map(i=>`<button data-n="${i}">捨てて通常攻撃${viewer===B?`（${G.u[i].job}に3）`:'（2ダメージ）'}</button>`).join('')}
+ d.innerHTML=`<button class="close" data-c aria-label="とじる">✕</button><h2>${esc(c.n)}<span style="font-size:14px">　${c.tool?'道具・コストなし':`${c.t}・コスト${c.c}`}</span></h2><p>${esc(c.x)}</p>${c.plus?`<p class="plus ${mine?'':'off'}">${c.job}が使うと：${esc(c.plus)}</p>`:''}${w?`<p class="warn">${esc(w)}</p>`:''}<div class="acts">${a}</div>`;d.hidden=false};
+$('hand').onclick=e=>{const b=e.target.closest('.card');if(!b||busy||pass||G.cur!==viewer||!human(viewer))return;const h=+b.dataset.h;sel=sel===h?null:h;document.querySelectorAll('#hand .card').forEach((x,j)=>x.classList.toggle('sel',j===sel));detail(true)};
+$('detail').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;
+ if('c'in s){sel=null;render()}
+ else if('p'in s)doit({t:'play',h:sel,tg:s.p===''?undefined:+s.p});
+ else if('n'in s)doit({t:'hit',h:sel,tg:+s.n});
+ else if('disc'in s){const h=sel;picker('手札に戻すカードを1枚選ぶ',G.u[viewer].disc,i=>doit({t:'play',h,tg:i}),true)}};
+$('btns').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+ if(a==='own'||a==='tool')doit({t:'draw',from:a});
+ else if(a==='ghost'){const g=+b.dataset.g;modal(`<h2>どのサイコロを振り直す？</h2><p class="note">前より小さい目が出ても、新しい目を使う</p><div class="row">${G.dice.map((d,j)=>`<button class="go" data-d="${j}">${d}の目</button>`).join('')}<button data-x>やめる</button></div>`,s=>{if(s.d!==undefined)doit({t:'ghost',g,die:+s.d})})}
+ else if(a==='end'&&G.acts&&!b.dataset.ok){b.dataset.ok=1;b.textContent='行動が残ってるよ。本当に終える？'}
+ else doit({t:a})};
+
+/* ---------- 重ねて出す画面 ---------- */
+let onM=null;
+const modal=(h,f)=>{onM=f||null;$('mbox').innerHTML=h;$('modal').hidden=false;const b=$('mbox').querySelector('button');if(b)b.focus({preventScroll:true})};
+$('mbox').onclick=e=>{const b=e.target.closest('button');if(!b)return;const f=onM;if('x'in b.dataset||f)if(!('keep'in b.dataset))$('modal').hidden=true;if(f)f(b.dataset)};
+const picker=(t,l,f,cancel)=>modal(`<h2>${esc(t)}</h2><div class="pick">${l.map((k,h)=>cardH(k,{h})).join('')}</div>${cancel?'<div class="row"><button data-x>やめる</button></div>':''}`,s=>{if(s.h!==undefined)f(+s.h)});
+const pend=()=>{const p=G.pend;if(p.type==='show')modal(`<h2>${esc(p.title)}</h2><div class="pick">${p.from.map(k=>cardH(k,{h:''})).join('')||'手札がない'}</div><div class="row"><button class="go" data-x>わかった</button></div>`,()=>doit({t:'pick'}));else picker(p.title,p.from,i=>doit({t:'pick',i}))};
+const passScreen=()=>modal(`<h2>${G.cur===B?'魔王':'勇者チーム'}の番</h2><p>手札が見えないように、スマホを渡してね</p><div class="row"><button class="go" data-x>受け取った</button></div>`,()=>{pass=false;render()});
+const result=()=>{save();modal(`<h1>${G.win==='h'?'勇者の勝ち！':'魔王の勝ち！'}</h1><p style="margin-top:10px">${G.round}周で決着。${G.win==='h'?`残った勇者：${X.alive(G).map(i=>`${G.u[i].job}（体力${G.u[i].hp}）`).join('、')}`:`魔王の残り体力：${G.u[B].hp}`}</p><div class="row">${!room||room.host===net.uid?'<button class="go" data-r="again">もう1回</button>':''}<button data-r="top">はじめに戻る</button><button data-r="log">記録を見る</button></div>`,s=>{if(s.r==='again')room?startG():$('bStart').click();else if(s.r==='top')toTop();else logs(result)})};
+const toTop=()=>{if(room)return leave();game++;G&&save();$('bResume').hidden=!load();$('start').hidden=false;$('panel').hidden=true;$('modal').hidden=true};
+const logs=back=>{modal(`<h2>記録</h2><div class="list">${G.log.slice(-120).reverse().map(t=>`<p>${esc(t)}</p>`).join('')||'<p>まだ何もない</p>'}</div><div class="row"><button class="go" data-x>とじる</button></div>`,()=>back&&back())};
+const rules=()=>modal(`<h2>遊び方</h2><div class="list">
+<p><b>勝ち負け</b>　勇者は魔王を倒せば勝ち。魔王は勇者3人を全員倒せば勝ち</p>
+<p><b>順番</b>　席A、席B、席C、魔王の順。勇者の席はランダム</p>
+<p><b>1. カードを引く</b>　勇者は1枚、魔王は2枚。自分の山札か、道具の山札から選ぶ</p>
+<p><b>2. コスト</b>　番のはじめに振ったサイコロの合計（勇者2個、魔王3個）まで、カードを使える</p>
+<p><b>3. 行動</b>　勇者は1回、魔王は2回。カードを使うか、手札を1枚捨てて通常攻撃（勇者2、魔王3ダメージ）</p>
+<p><b>道具カード</b>　コストなしで、行動に数えない。何枚でも使える。得意な職業が使うと強くなる</p>
+<p><b>幽霊</b>　倒れた勇者は、1周に1回、仲間のサイコロを1個振り直せる（仲間がカードを使う前だけ）</p>
+<p><b>山札が0枚</b>　番のはじめに2ダメージ</p>
+<p><b>細かい決まり</b>　ダメージは最低1。同じ名前の効果は重ならない。体力は最初の数より増えない。全員への攻撃についた強化は半分になる</p>
+</div><div class="row"><button class="go" data-x>とじる</button></div>`);
+$('bRule').onclick=rules;
+$('bMenu').onclick=()=>{if(G&&!$('start').hidden)return;modal(`<h2>メニュー</h2><div class="row" style="flex-direction:column"><button data-m="log">記録を見る</button><button data-m="rule">遊び方</button><button data-m="top">はじめの画面へ（あとで戻れる）</button><button data-x>とじる</button></div>`,s=>{if(s.m==='log')logs();else if(s.m==='rule')rules();else if(s.m==='top')toTop();else if(!busy&&G.pend)pend()})};
+$('bSpeed').onclick=()=>{fast=!fast;$('bSpeed').textContent=fast?'はやい':'ふつう'};
+$('bView').onclick=()=>{if(sc){sc.st.mode=(sc.st.mode+1)%3;sc.reset();$('bView').textContent=['視点','後ろ','真上'][sc.st.mode]}};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!==null){sel=null;render()}});
+/* ---------- オンライン ---------- */
+const LAST='maou-room',last=()=>{try{return JSON.parse(localStorage.getItem(LAST))}catch(e){return null}},setLast=v=>{try{localStorage.setItem(LAST,JSON.stringify(v))}catch(e){}};
+const online=typeof FIREBASE!=='undefined'&&FIREBASE||location.hash==='#local';
+const pack=()=>({id:gid,rev,by:net.uid,s:JSON.stringify({...G,ev:[],log:G.log.slice(-80)}),ev:JSON.stringify(G.ev)});
+const push=async()=>{rev++;const g=gid,ok=await net.push(pack());if(!ok&&g===gid&&room){const n=await net.getG();inbox=[];rev=n.rev;G=JSON.parse(n.s);$('say').textContent='ほかの人の操作と重なったから、最新の状態に戻したよ';if(!busy)loop()}};
+const apply=p=>{G=JSON.parse(p.s);G.ev=JSON.parse(p.ev);rev=p.rev;sel=null;$('detail').hidden=true};
+const onG=p=>{if(p.id!==gid){gid=p.id;rev=p.rev;inbox=[];$('lobby').hidden=true;boot(JSON.parse(p.s));return}if(p.rev<=rev||p.by===net.uid)return;inbox.push(p);if(!busy)loop()};
+const startG=()=>{const g=X.create({heroes:['戦士','騎士','僧侶'].map(job=>({job,human:!!room.seat[JID[job]]})),boss:!!room.seat.b});gid=Math.random().toString(36).slice(2,10);G=g;G.ev=[];
+ net.getG().then(async o=>{rev=o?o.rev+1:1;const ok=await net.push(pack());if(ok){$('lobby').hidden=true;boot(G)}else $('lobP').textContent='うまく始められなかった。もう1回押してね'})};
+const onRoom=r=>{const was=room;room={host:r.host,p:r.p,seat:r.seat};
+ for(const u in room.p)if(room.p[u].on)delete awayAt[u];else awayAt[u]=awayAt[u]||Date.now();
+ if(!(room.p[room.host]||{}).on){const next=Object.entries(room.p).filter(x=>x[1].on).sort((a,b)=>a[1].j-b[1].j)[0];if(next&&next[0]===net.uid)net.takeHost()}
+ if(!gid){$('start').hidden=true;$('modal').hidden=true;$('lobby').hidden=false}
+ lobby();if(gid&&G&&was){tags();if(!busy)render()}};
+const lobby=()=>{$('lobT').textContent='パスワード：'+(last()||{}).pw;const nm=u=>room.p[u]?room.p[u].name:'？';
+ $('lobS').innerHTML=['戦士','騎士','僧侶','魔王'].map(j=>{const u=room.seat[JID[j]],me=u===net.uid;return`<div class="seat"><div><b>${j}　体力${JOBS[j].max}</b><small>${JOBS[j].ab}</small></div><button data-s="${JID[j]}" class="${me?'go':''}" ${u&&!me?'disabled':''}>${u?esc(nm(u))+(me?'（やめる）':''):'ここに座る'}</button></div>`}).join('');
+ $('lobP').textContent=`いる人：${Object.values(room.p).filter(x=>x.on).map(x=>x.name).join('、')}。空いた席はCPUが動かす。1人で2つ以上座ってもOK`;
+ const h=room.host===net.uid;$('bGo').hidden=!h;if(!h)$('lobP').textContent+=`。${nm(room.host)}が始めるのを待ってね`};
+$('lobS').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset.s,mine=room.seat[s]===net.uid;const ok=await net.seat(s,!mine);if(!mine&&!ok)$('lobP').textContent='先に座られちゃった！'};
+$('bGo').onclick=startG;
+const leave=async()=>{game++;const n=net;room=null;gid='';G=null;inbox=[];$('lobby').hidden=true;$('modal').hidden=true;$('panel').hidden=true;$('start').hidden=false;$('bBack').hidden=!last();await n.leave()};
+$('bLeave').onclick=leave;
+const enter=async(kind,name,pw)=>{name=name.trim().slice(0,12);pw=pw.trim();$('netMsg').textContent='つないでいるよ…';
+ if(!name||pw.length<4){$('netMsg').textContent='名前と、4文字以上のパスワードを入れてね';return}
+ try{net=net||await(location.hash==='#local'?LocalNet():FirebaseNet(FIREBASE));const old=last();setLast({name,pw});gid='';rev=0;
+  try{await net[kind](pw,name,onRoom,onG)}catch(e){old&&setLast(old);throw e}$('netMsg').textContent=''}
+ catch(e){$('netMsg').textContent=/^[\x00-\x7f]*$/.test(e.message||'')?'つながらなかった。電波を確かめて、もう1回ためしてね':e.message;console.warn(e)}};
+if(online){$('netBox').hidden=false;$('bBack').hidden=!last();
+ $('netBox').onclick=e=>{const k=e.target.dataset.o;if(!k)return;const l=last()||{};if(k==='back')return enter('join',l.name,l.pw);
+  modal(`<h2>${k==='create'?'部屋を建てる':'部屋に入る'}</h2><label class="fld">名前<input id="inName" maxlength="12" value="${esc(l.name||'')}" autocomplete="off"></label><label class="fld">部屋のパスワード（4文字以上）<input id="inPw" maxlength="24" autocomplete="off" autocapitalize="off"></label><p class="note">パスワードは友達と分けあう合言葉。ふだん使っているものは入れないでね</p><div class="row"><button class="go" data-go>${k==='create'?'建てる':'入る'}</button><button data-x>やめる</button></div>`,s=>{if('go'in s)enter(k,$('inName').value,$('inPw').value)})};
+ setInterval(()=>{if(room&&G&&gid&&!busy&&!G.win&&!human(G.cur)&&iRun())loop()},2500)}
+if(!sc)$('say').textContent='この端末では3Dを表示できないけど、ゲームは遊べるよ';
+}
+</script>
+</body>
+</html>
