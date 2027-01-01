@@ -68,7 +68,7 @@ let alpha=1;
 const quadCard=(m,t,s=1)=>{gl.bindTexture(gl.TEXTURE_2D,t);draw(quad,M(m,S(.62*s,.87*s,1)),'',1)};
 // 席: 勇者A・B・Cは左から、3は魔王
 const SEAT=[-52,0,52].map(a=>({x:3.3*Math.sin(a*R),z:CZ+3.3*Math.cos(a*R),yaw:a+180,a})).concat({x:0,z:-2.75,yaw:0,a:180});
-const LOOK={'戦士':['#c8453d','#7a2f1e','#f0c19c'],'騎士':['#4f78ad','#b9c4cf','#f3c9a6'],'僧侶':['#efe2c0','#fff4d6','#f6d3b5'],'魔王':['#43265a','#20142b','#9a87bd']};
+const LOOK={'戦士':['#c8453d','#7a2f1e','#f0c19c'],'騎士':['#4f78ad','#b9c4cf','#f3c9a6'],'僧侶':['#efe2c0','#fff4d6','#f6d3b5'],'魔法使い':['#4a3f9e','#2f2a6b','#f3c9a6'],'狂戦士':['#8a4a2b','#d98a1f','#dca57c'],'狩人':['#4f7d3a','#6b4a2a','#f0c19c'],'占い師':['#2f7f86','#5b2f6b','#f6d3b5'],'盗賊':['#3a3f46','#23262b','#dca57c'],'ギャンブラー':['#b8323c','#1c1a22','#f3c9a6'],'魔王':['#43265a','#20142b','#9a87bd']};
 const st={units:[],cur:0,view:0,mode:0,dice:[],pile:false,n:[5,5,5,7]};let fly=null,shake=[0,0,0,0],diceAt=[];
 const room=()=>{
  draw(box,M(T(0,4.6,0),S(17,14,17)),'#5a3742');draw(box,M(T(0,-2.35,0),S(16.9,.1,16.9)),'#3d2426');
@@ -89,6 +89,15 @@ const person=(i,t)=>{
  else if(u.job==='僧侶'){draw(ball,M(h,T(0,.1,-.08),S(.51,.52,.47)),hair);draw(box,M(h,T(0,.44,.33),RX(-25),S(.06,.22,.04)),'#d9a531');draw(box,M(h,T(0,.47,.34),RX(-25),S(.17,.06,.04)),'#d9a531');
   draw(box,M(b,T(-.78,.55,.2),RZ(6),S(.06,2.5,.06)),'#8c5a3a');draw(ball,M(b,T(-.92,1.85,.2),S(.15,.15,.15)),'#4fd0c0',3)}
  else if(boss){draw(ball,M(h,T(0,.12,-.08),S(.5,.48,.46)),hair);for(const x of[-1,1]){draw(horn,M(h,T(x*.36,.34,0),RZ(-x*42),S(1,1.1,1)),'#e9dcc3')}draw(ball,M(b,T(0,.72,-.12),S(.62,.24,.42)),'#8f1f33')}
+ else if(u.job==='魔法使い'){draw(ball,M(h,T(0,.1,-.09),S(.48,.44,.44)),'#d9d2c4');draw(ball,M(h,T(0,.3,0),S(.78,.05,.74)),hair);draw(horn,M(h,T(0,.3,-.04),RX(-10),S(3,1.35,3)),hair);draw(ball,M(h,T(0,.4,.36),S(.07,.07,.04)),'#ffd84a',3);
+  draw(box,M(b,T(-.8,.5,.2),RZ(6),S(.06,2.4,.06)),'#8c5a3a');draw(ball,M(b,T(-.93,1.78,.2),S(.14,.2,.14)),'#a98bff',3)}
+ else if(u.job==='狂戦士'){draw(ball,M(h,T(0,.1,-.09),S(.52,.5,.48)),hair);for(const x of[-1,1]){draw(horn,M(h,T(x*.4,.28,0),RZ(-x*62),S(.9,.75,.9)),'#e9dcc3');draw(ball,M(h,T(x*.16,-.3,.3),S(.19,.2,.14)),hair)}
+  draw(box,M(b,T(.5,.9,-.5),RZ(-24),S(.08,2,.08)),'#6b4a2a');draw(ball,M(b,T(.92,1.72,-.5),RZ(-24),S(.34,.3,.05)),'#b9c4cf')}
+ else if(u.job==='狩人'){draw(ball,M(h,T(0,.1,-.08),S(.5,.48,.46)),hair);draw(ball,M(h,T(0,.3,-.02),S(.56,.07,.52)),'#3d5f2c');draw(ball,M(h,T(0,.4,-.05),S(.42,.24,.4)),'#4f7d3a');draw(box,M(h,T(.36,.56,-.1),RZ(-24),S(.04,.5,.1)),'#c8453d');
+  draw(box,M(b,T(.42,.75,-.5),RZ(-18),S(.26,.95,.18)),'#6b4a2a');for(const x of[-.07,.07])draw(box,M(b,T(.58+x,1.32,-.5),RZ(-18),S(.05,.3,.05)),'#efe2c0')}
+ else if(u.job==='占い師'){draw(ball,M(h,T(0,.08,-.1),S(.52,.54,.47)),hair);draw(ball,M(h,T(0,.3,.36),S(.06,.06,.04)),'#ffd84a',3);draw(ball,M(b,T(0,.16,1.12),S(.17,.17,.17)),'#8fe9ff',3)}
+ else if(u.job==='盗賊'){draw(ball,M(h,T(0,.12,-.08),S(.51,.5,.47)),hair);draw(ball,M(h,T(0,-.2,.05),S(.47,.2,.42)),'#8f1f33');draw(ball,M(b,T(0,.74,0),S(.4,.16,.36)),'#8f1f33')}
+ else if(u.job==='ギャンブラー'){draw(ball,M(h,T(0,.08,-.08),S(.49,.46,.45)),hair);draw(ball,M(h,T(0,.34,-.02),S(.62,.05,.58)),'#f4ead6');draw(ball,M(h,T(0,.46,-.04),S(.42,.2,.4)),'#f4ead6');draw(ball,M(h,T(0,.4,-.03),S(.435,.07,.415)),'#1c1a22');draw(box,M(b,T(0,.5,.44),S(.3,.12,.08)),'#1c1a22')}
  else{draw(ball,M(h,T(0,.11,-.07),S(.49,.47,.46)),hair);draw(ball,M(h,T(-.12,.34,.24),RZ(14),S(.34,.15,.2)),hair);draw(ball,M(h,T(0,.17,-.02),S(.5,.07,.475)),'#fff3dc');
   draw(box,M(b,T(.25,.75,-.5),RZ(-32),S(.13,1.9,.05)),'#c9d2da');draw(box,M(b,T(.52,1.17,-.5),RZ(-32),S(.5,.08,.1)),'#d9a531')}
  for(const x of[-1,1]){if(boss)draw(ball,M(h,T(x*.16,-.01,.4),RZ(x*18),S(.085,.045,.03)),'#ffd84a',3);else{draw(ball,M(h,T(x*.15,-.02,.4),S(.045,.066,.03)),'#241518');draw(ball,M(h,T(x*.25,-.15,.35),S(.07,.04,.03)),'#e88f7c')}
@@ -97,7 +106,7 @@ const person=(i,t)=>{
  if(gh)return;const n=Math.min(8,st.n[i]);for(let k=0;k<n;k++){const d=k-(n-1)/2;quadCard(M(b,T(d*.12,.52-Math.abs(d)*.02,.86-k*.006),RX(-16),RZ(-d*8)),backT,.72)}};
 const shadow=(x,z,w,y=.02)=>draw(quad,M(T(x,y,z),RX(-90),S(w,w,1)),'#000000',2);
 const FACE=[null,RX(0),RX(-90),RZ(90),RZ(-90),RX(90),RX(180)];
-const DP=n=>n===3?[[-.5,.1,15],[0,-.15,-30],[.5,.12,40]]:[[-.28,0,20],[.3,-.08,-35]];
+const DP=n=>n>3?[[-.6,.1,15],[-.15,-.15,-30],[.3,.12,40],[.7,-.1,10]]:n===3?[[-.5,.1,15],[0,-.15,-30],[.5,.12,40]]:[[-.28,0,20],[.3,-.08,-35]];
 const cam=as=>{const s=SEAT[st.view],far=as<1.3?2.9:2.1;if(st.mode===2)return{e:[0,as<1.3?9.6:8.4,2],t:[0,0,.1]};
  const l=Math.hypot(s.x,s.z-CZ),ox=st.view===3?0:s.x/l,oz=st.view===3?-1:(s.z-CZ)/l,d=st.mode===1?far+1.9:far,y=st.mode===1?3.7:2.45;
  return{e:[s.x+ox*d+(st.mode===1?.9*oz:0),y+(st.view===3?.35:0),s.z+oz*d],t:st.view===3?[0,.35,.9]:[s.x*-.12,.5,-.9]}};
