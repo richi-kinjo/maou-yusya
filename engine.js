@@ -12,8 +12,9 @@ const foes=(G,i)=>i===B?alive(G):[B];
 const allies=(G,i)=>i===B?[B]:alive(G);
 const ghosts=G=>[0,1,2].filter(i=>G.u[i].hp<=0);
 
+const bossMax=l=>JOBS['魔王'].max+l.reduce((a,j)=>a+(JOBS[j].up||0),0);   // 魔王の体力はチームで変わる
 const create=seats=>{                        // seats: [{job,human}] 勇者3人。席順はここで混ぜる
- const mk=(job,human)=>{const deck=build(DECKS[job].map(c=>[c[0],c[4]]));const n=job==='魔王'?7:5;return{job,human,hp:JOBS[job].max,max:JOBS[job].max,hand:deck.splice(0,n),deck,disc:[],fx:[],hit:false,ghost:false}};
+ const mk=(job,human)=>{const deck=build(DECKS[job].map(c=>[c[0],c[4]]));const n=job==='魔王'?7:5;return{job,human,hp:job==='魔王'?bossMax(seats.heroes.map(x=>x.job)):JOBS[job].max,max:job==='魔王'?bossMax(seats.heroes.map(x=>x.job)):JOBS[job].max,hand:deck.splice(0,n),deck,disc:[],fx:[],hit:false,ghost:false}};
  const h=shuffle(seats.heroes.slice()).map(s=>mk(s.job,s.human));
  const G={u:[...h,mk('魔王',seats.boss)],tools:build(TOOLS.map(t=>[t[0],t[3]])),tdisc:[],cur:0,round:1,phase:'',dice:[],spent:0,plus:0,acts:0,draws:0,used:{},pend:null,win:'',log:[],ev:[]};
  begin(G,0);return G};
@@ -73,8 +74,11 @@ const aim=G=>{const a=alive(G),t=a.filter(i=>has(G.u[i],'taunt'));return t.lengt
 const weakest=(G,l)=>l.reduce((a,b)=>G.u[b].hp<G.u[a].hp?b:a);
 
 const cold=(G,i,n,v)=>G.u[B].hp>0&&put(G,B,{n,k:'cost',v,by:i,turn:1,bad:1}),poison=(G,i,n,v)=>G.u[B].hp>0&&put(G,B,{n,k:'poison',v,by:i,bad:1});
-const dodge=(G,i,t,n,v)=>put(G,t,{n,k:'smoke',v,by:i,g:1}),roll=(G,n=1)=>{const l=Array.from({length:n},d6);say(G,`出目は${l.join('と')}`);return l};
+const dodge=(G,i,t,n,v)=>put(G,t,{n,k:'smoke',v,by:i,g:1}),roll=(G,n=1)=>{if(forced){const l=forced;forced=null;return l}const l=Array.from({length:n},d6);say(G,`出目は${l.join('と')}`);return l};
 const dump=(G,i)=>{let n=0;while(G.u[i].hand.length){trash(G,i,0);n++}return n};
+// ギャンブラーがカードで振るサイコロ: [個数, 出目のよさ]。振ったらいったん止まって、振り直すか選ぶ
+let forced=null;
+const DICE={g1:[1,a=>a%2?2:6],g3:[1,a=>a+3],g4:[1,a=>a>3?10:5],g7:[2,(a,b)=>a+b+7],g8:[2,(a,b)=>a===b?30:12],g10:[1,a=>a+2],g12:[1,a=>a],g13:[1,a=>a+1],t18:[1,a=>a%2?0:6]};
 const PLAY={
  m1:(G,i)=>attack(G,i,[[B,4]]),m2:(G,i)=>{attack(G,i,[[B,3]]);cold(G,i,'氷のつぶて',1)},m3:(G,i)=>attack(G,i,[[B,6]],{ignore:1}),
  m4:(G,i)=>attack(G,i,[[B,8]]),m5:(G,i)=>attack(G,i,[[B,10]]),m6:(G,i)=>attack(G,i,[[B,14]]),m7:(G,i)=>attack(G,i,[[B,18]]),
@@ -181,7 +185,7 @@ const PLAY={
  t15:(G,i,t,p)=>{const h=G.u[t].hand,l=h.map((c,j)=>CARD[c].tool?j:-1).filter(j=>j>=0);if(p)draw(G,i,1,true);if(!l.length)return say(G,'相手は道具カードを持っていなかった');if(p){G.pend={type:'steal',who:i,tgt:t,title:'もらう道具カードを選ぶ',from:l.map(j=>h[j])};return}const c=h.splice(pick(l),1)[0];G.u[i].hand.push(c);say(G,`道具カード「${CARD[c].n}」をもらった`)},
  t16:(G,i,t,p)=>put(G,i,{n:'けむり玉',k:'smoke',v:p?4:5,by:i}),
  t17:(G,i,t,p)=>{G.dice[t]=p?6:d6();ev(G,'dice',{one:t})},
- t18:(G,i,t,p)=>{const r=d6();say(G,`コインの出目は${r}`);if(r%2===0)dmg(G,i,t,p?6:4);else if(!p)lose(G,i,2)},
+ t18:(G,i,t,p)=>{const r=roll(G)[0];if(r%2===0)dmg(G,i,t,p?6:4);else if(!p)lose(G,i,2)},
  t19:(G,i,t,p)=>{(p?foes(G,i):[t]).forEach(a=>dmg(G,i,a,p?2:1));if(!G.win)heal(G,i,p?2:1,i)},
  t20:(G,i,t,p)=>put(G,t,{n:'黒い鎖',k:'cost',v:p?3:2,by:i,turn:1,bad:1}),
  t21:(G,i)=>{heal(G,i,2,i);draw(G,i,1)},t22:(G,i,t)=>dmg(G,i,t,2),t23:(G,i)=>draw(G,i,2,true),
@@ -243,10 +247,16 @@ const act=(G,a)=>{
   if(p.type==='star'){const c=p.from.splice(a.i,1)[0];if(c===undefined){G.pend=p;return'選べない'}u.hand.push(c);if(--p.left>0){p.title=`あと${p.left}枚選ぶ`;G.pend=p}else u.deck.unshift(...p.from)}
   else if(p.type==='discard'||p.type==='steal'){const c=p.from[a.i],h=G.u[p.tgt].hand,j=h.indexOf(c);if(j<0){G.pend=p;return'選べない'}if(p.type==='discard'){trash(G,p.tgt,j);say(G,`${nm(G,p.tgt)}の「${CARD[c].n}」を捨てさせた`)}else{h.splice(j,1);u.hand.push(c);say(G,`道具カード「${CARD[c].n}」をもらった`)}}
   else if(p.type==='copy'){const o=p.opts[a.i];if(!o){say(G,'まねするのをやめた');return''}const l=targets(G,i,o.c);if(l&&l.length>1){G.pend={type:'copytg',who:i,title:`「${CARD[o.c].n}」を誰に使う？`,opts:l,c:o.c,from:[]};return''}return copy(G,o.c,l?l[0]:undefined)}
+  else if(p.type==='roll'){
+   if(a.i===-1){forced=p.dice;PLAY[p.key](G,i,p.tgt,true);forced=null;check(G);if(!G.win&&u.hp<=0)end(G);return''}
+   const v=p.dice[a.i];if(!v){G.pend=p;return'選べない'}
+   G.used.rr=1;say(G,`ギャンブラーが${v}の目を振り直した`);lose(G,i,v);if(G.win)return'';if(u.hp<=0){end(G);return''}
+   p.dice[a.i]=d6();say(G,`出目は${p.dice.join('と')}`);G.pend=p;return''}
   else if(p.type==='copytg'){if(!p.opts.includes(a.i)){G.pend=p;return'選べない'}return copy(G,p.c,a.i)}
   else if(p.type==='copytool'){const j=u.hand.indexOf(p.from[a.i]);if(j<0){G.pend=p;return'選べない'}return doCopy(G,p.c,p.tg,j)}
   return''}
- if(a.t==='see'){if(u.job!=='占い師'||G.phase!=='draw')return'今は使えない';if(--G.draws<=0)G.phase='main';say(G,'占い師が魔王の手札を見た');if(u.human)G.pend={type:'show',who:i,title:'魔王の手札',from:G.u[B].hand.slice()};return''}
+ if(a.t==='sink'){const l=a.from==='tool'?G.tools:u.deck,k=a.from==='tool'?'sTool':'sOwn';if(u.job!=='占い師'||G.phase!=='draw')return'今は使えない';if(G.used[k])return'新しい一番上のカードは見られない';if(l.length<2)return'送っても同じカードになる';
+  G.used[k]=1;l.unshift(l.pop());say(G,`占い師が${a.from==='tool'?'道具':'自分'}の山札の一番上を、一番下に送った`);return''}
  if(a.t==='draw'){if(G.phase!=='draw')return'今は引けない';
   if(!draw(G,i,1,a.from==='tool')){if(u.deck.length||G.tools.length)return'その山札は空'}else say(G,`${u.job}は${a.from==='tool'?'道具カード':'カード'}を1枚引いた`);
   if(--G.draws<=0||!(u.deck.length||G.tools.length))G.phase='main';return''}
@@ -257,6 +267,7 @@ const act=(G,a)=>{
   if(c.tg==='tool'){const tc=u.hand[t];trash(G,i,a.h);trash(G,i,u.hand.indexOf(tc))}else trash(G,i,a.h);if(c.tool)G.used.tool=1;if(!c.tool){G.acts--;G.spent+=c.c}
   ev(G,'card',{u:i,c:key,tg:who});say(G,`${u.job}が「${c.n}」を使った${who!==undefined&&who!==i&&c.tg!=='foe'||i===B&&who!==undefined&&who!==i?`（${nm(G,who)}へ）`:''}`);
   if(key==='t4'||key==='u14'){u.hand.push(u.disc.splice(t,1)[0]);if(key==='u14')G.acts++;if(key==='t4'&&u.job==='魔法使い')G.used.even=1;say(G,`「${CARD[u.hand[u.hand.length-1]].n}」を手札に戻した`)}
+  else if(u.job==='ギャンブラー'&&DICE[key]){G.pend={type:'roll',who:i,key,tgt:t,title:`「${c.n}」の出目`,dice:roll(G,DICE[key][0]),from:[]};return''}
   else PLAY[key](G,i,t,c.tool&&c.job===u.job);
   check(G);if(!G.win&&u.hp<=0)end(G);return''}
  if(a.t==='hit'){if(!G.acts)return'この番の行動は終わった';if(!u.hand[a.h])return'カードがない';const l=i===B?aim(G):[B];let t=a.tg===undefined&&l.length===1?l[0]:a.tg;if(!l.includes(t))return'相手を選んでね';
@@ -323,9 +334,14 @@ const toolWish=(G,i,key)=>{const u=G.u[i],al=allies(G,i),hurt=al.reduce((a,b)=>n
 const cpu=G=>{const i=G.cur,u=G.u[i];
  if(G.pend){const p=G.pend,best=(l,f)=>l.reduce((a,x,j)=>f(x)>f(l[a])?j:a,0);
   if(p.type==='copy')return{t:'pick',i:best(p.opts,o=>Math.max(...(targets(G,i,o.c)||[undefined]).map(t=>value(G,i,o.c,t))))};
+  if(p.type==='roll'){const f=DICE[p.key][1],g=l=>p.key==='g13'?Math.min(f(...l),need(G,p.tgt)):f(...l),now=g(p.dice);let bj=-1,bg=.01;if(CARD[p.key].t==='攻撃'&&now>=G.u[B].hp)return{t:'pick',i:-1};
+   p.dice.forEach((v,j)=>{if(u.hp<=v+4)return;let e=0;for(let x=1;x<7;x++){const l=p.dice.slice();l[j]=x;e+=g(l)/6}if(e-now-v>bg){bg=e-now-v;bj=j}});return{t:'pick',i:bj}}
   if(p.type==='copytg')return{t:'pick',i:p.opts[best(p.opts,t=>value(G,i,p.c,t))]};
   return{t:'pick',i:best(p.from,k=>p.type==='discard'?CARD[k].tool?4:CARD[k].c>13?3:CARD[k].c:CARD[k].tool?1:CARD[k].c>8?2:CARD[k].c)}}
  if(G.phase==='main'&&u.job==='ギャンブラー'&&!G.spent&&G.acts&&u.hp>10){const m=Math.min(...G.dice);if(m<=2)return{t:'reroll',die:G.dice.indexOf(m)}}
+ if(G.phase==='draw'&&u.job==='占い師'){const o=u.deck[u.deck.length-1],t=G.tools[G.tools.length-1],mx=k=>Math.max(0,...(targets(G,i,k)||[undefined]).map(x=>value(G,i,k,x))),sO=G.used.sOwn,sT=G.used.sTool;
+  const bh=Math.max(0,...u.hand.filter(k=>!CARD[k].tool&&CARD[k].c<=avail(G)).map(mx)),so=!o?-1:sO?2.8:Math.max(0,(CARD[o].c<=avail(G)?mx(o):0)-bh)+.35*mx(o),st=!t?-1:sT?1.4:toolWish(G,i,t)?3.2:1.5;
+  if(!sO&&u.deck.length>1&&(Math.max(so,st)<2.8||so<st&&mx(o)<5))return{t:'sink',from:'own'};if(!sT&&st<2&&G.tools.length>1)return{t:'sink',from:'tool'};return{t:'draw',from:so>=st?'own':'tool'}}
  if(G.phase==='draw')return{t:'draw',from:!u.deck.length||G.tools.length&&u.hand.length>=(i===B?6:4)&&rnd()<.7?'tool':'own'};
  if(i!==B&&!G.spent&&G.acts){const g=ghosts(G).find(x=>!G.ghostUsed[x]),m=Math.min(...G.dice);if(g!==undefined&&m<=3)return{t:'ghost',g,die:G.dice.indexOf(m)}}
  for(let h=0;h<u.hand.length;h++){const k=u.hand[h];if(!CARD[k].tool||why(G,k))continue;const w=toolWish(G,i,k);if(w&&w.tg===undefined){const l=targets(G,i,k);if(l)w.tg=l[0]}if(w)return{t:'play',h,...w}}
@@ -336,5 +352,5 @@ const cpu=G=>{const i=G.cur,u=G.u[i];
   if(best)return best;
   if(u.hand.length){const s=k=>CARD[k].tool?3:CARD[k].c>8?0:CARD[k].c>7?2:5-CARD[k].c/2;let h=0;u.hand.forEach((k,j)=>{if(s(k)<s(u.hand[h]))h=j});return{t:'hit',h,tg:i===B?weakest(G,aim(G)):B}}}
  return{t:'end'}};
-return{copies:G=>copies(G,G.cur),create,act,cpu,targets,why,avail,ghosts,alive,aim,has,B}};
+return{copies:G=>copies(G,G.cur),bossMax,create,act,cpu,targets,why,avail,ghosts,alive,aim,has,B}};
 if(typeof module!=='undefined')module.exports=Engine;
