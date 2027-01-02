@@ -19,7 +19,7 @@ const FirebaseNet=async cfg=>{
    await ref.set({host:uid,at:now,p:{[uid]:{name,on:true,j:now}}});listen(name,cbR,cbG)},
   async join(pw,name,cbR,cbG){await leaving;ref=db.ref('rooms/'+await roomKey(pw));const h=(await ref.child('host').get()).val();if(!h)throw Error('その部屋は見つからない。パスワードを確かめてね');
    const m=(await ref.child('p/'+uid).get()).val();await ref.child('p/'+uid).set({name,on:true,j:m?m.j:now});listen(name,cbR,cbG)},
-  async seat(s,take){if(!take)return ref.child('seat/'+s).remove();const r=await ref.child('seat/'+s).transaction(v=>v===null?uid:undefined);return r.committed},
+  async seat(s,take){if(!take)return ref.child('seat/'+s).remove();const r=await ref.child('seat/'+s).transaction(v=>v===null?uid:undefined).catch(()=>({err:1}));return r.err?'deny':r.committed},
   // 席A〜C（a,b,c）に、自分の職業を座らせる。take が false なら空ける
   async pos(c,j,take){const r=ref.child('pos/'+c);if(!take)return r.remove().then(()=>true,()=>false);const t=await r.transaction(v=>v===null?j:undefined).catch(()=>({err:1}));return t.err?'deny':t.committed},
   takeHost:()=>ref.child('host').set(uid).catch(()=>{}),

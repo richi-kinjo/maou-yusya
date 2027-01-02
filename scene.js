@@ -68,8 +68,8 @@ let alpha=1;
 const quadCard=(m,t,s=1)=>{gl.bindTexture(gl.TEXTURE_2D,t);draw(quad,M(m,S(.62*s,.87*s,1)),'',1)};
 // 席: 勇者A・B・Cは左から、3は魔王
 const SEAT=[-52,0,52].map(a=>({x:3.3*Math.sin(a*R),z:CZ+3.3*Math.cos(a*R),yaw:a+180,a})).concat({x:0,z:-2.75,yaw:0,a:180});
-const LOOK={'戦士':['#c8453d','#7a2f1e','#f0c19c'],'騎士':['#4f78ad','#b9c4cf','#f3c9a6'],'僧侶':['#efe2c0','#fff4d6','#f6d3b5'],'魔法使い':['#4a3f9e','#2f2a6b','#f3c9a6'],'狂戦士':['#8a4a2b','#d98a1f','#dca57c'],'狩人':['#4f7d3a','#6b4a2a','#f0c19c'],'占い師':['#2f7f86','#5b2f6b','#f6d3b5'],'盗賊':['#3a3f46','#23262b','#dca57c'],'ギャンブラー':['#b8323c','#1c1a22','#f3c9a6'],'魔王':['#43265a','#20142b','#9a87bd']};
-const st={units:[],cur:0,view:0,mode:0,dice:[],pile:false,n:[5,5,5,7]};let fly=null,shake=[0,0,0,0],diceAt=[];
+const LOOK={'戦士':['#c8453d','#7a2f1e','#f0c19c'],'騎士':['#4f78ad','#b9c4cf','#f3c9a6'],'僧侶':['#efe2c0','#fff4d6','#f6d3b5'],'魔法使い':['#4a3f9e','#2f2a6b','#f3c9a6'],'狂戦士':['#8a4a2b','#d98a1f','#dca57c'],'狩人':['#4f7d3a','#6b4a2a','#f0c19c'],'占い師':['#2f7f86','#5b2f6b','#f6d3b5'],'盗賊':['#3a3f46','#23262b','#dca57c'],'ギャンブラー':['#b8323c','#1c1a22','#f3c9a6'],'武闘家':['#e07b2e','#2a1c18','#f0c19c'],'呪術師':['#4a2f5e','#2b1c38','#d9c2a8'],'忍者':['#26324a','#1a2233','#f0c19c'],'魔王':['#43265a','#20142b','#9a87bd']};
+const st={units:[],cur:0,view:0,mode:2,dice:[],pile:false,n:[5,5,5,7]};let fly=null,shake=[0,0,0,0],diceAt=[];
 const room=()=>{
  draw(box,M(T(0,4.6,0),S(17,14,17)),'#5a3742');draw(box,M(T(0,-2.35,0),S(16.9,.1,16.9)),'#3d2426');
  for(const y of[.3,1.55,2.8])draw(box,M(T(0,y,-7.7),S(7.4,.12,1)),'#8c5a3a');
@@ -98,6 +98,11 @@ const person=(i,t)=>{
  else if(u.job==='占い師'){draw(ball,M(h,T(0,.08,-.1),S(.52,.54,.47)),hair);draw(ball,M(h,T(0,.3,.36),S(.06,.06,.04)),'#ffd84a',3);draw(ball,M(b,T(0,.16,1.12),S(.17,.17,.17)),'#8fe9ff',3)}
  else if(u.job==='盗賊'){draw(ball,M(h,T(0,.12,-.08),S(.51,.5,.47)),hair);draw(ball,M(h,T(0,-.2,.05),S(.47,.2,.42)),'#8f1f33');draw(ball,M(b,T(0,.74,0),S(.4,.16,.36)),'#8f1f33')}
  else if(u.job==='ギャンブラー'){draw(ball,M(h,T(0,.08,-.08),S(.49,.46,.45)),hair);draw(ball,M(h,T(0,.34,-.02),S(.62,.05,.58)),'#f4ead6');draw(ball,M(h,T(0,.46,-.04),S(.42,.2,.4)),'#f4ead6');draw(ball,M(h,T(0,.4,-.03),S(.435,.07,.415)),'#1c1a22');draw(box,M(b,T(0,.5,.44),S(.3,.12,.08)),'#1c1a22')}
+ else if(u.job==='武闘家'){draw(ball,M(h,T(0,.11,-.07),S(.49,.47,.46)),hair);draw(ball,M(h,T(0,.17,-.02),S(.5,.07,.475)),'#d8434e');for(const x of[-1,1])draw(box,M(h,T(x*.1,.08,-.62),RX(-50),RZ(x*12),S(.1,.5,.03)),'#d8434e');draw(ball,M(h,T(0,.56,-.16),S(.15,.15,.15)),hair);draw(ball,M(b,T(0,-.25,0),S(.62,.09,.47)),'#1c1a22')}
+ else if(u.job==='呪術師'){draw(ball,M(h,T(0,.1,-.1),S(.53,.55,.48)),hair);draw(horn,M(h,T(0,.5,-.16),RX(-24),S(1.6,.9,1.6)),hair);draw(ball,M(h,T(0,.32,.36),S(.06,.06,.04)),'#9be36b',3);
+  draw(box,M(b,T(-.8,.5,.2),RZ(6),S(.07,2.4,.07)),'#3a2a22');draw(ball,M(b,T(-.93,1.78,.2),S(.17,.17,.17)),'#9be36b',3);for(let k=0;k<3;k++)draw(ball,M(b,T(-.93+Math.cos(t*1.2+k*2.1)*.3,1.78+Math.sin(t*1.7+k)*.1,.2+Math.sin(t*1.2+k*2.1)*.3),S(.05,.05,.05)),'#c48bff',3)}
+ else if(u.job==='忍者'){draw(ball,M(h,T(0,.12,-.07),S(.51,.5,.47)),hair);draw(ball,M(h,T(0,-.19,.05),S(.47,.22,.43)),hair);draw(box,M(h,T(0,.2,.4),S(.34,.13,.06)),'#c9d2da');draw(ball,M(b,T(0,.74,0),S(.42,.17,.38)),'#c8453d');draw(box,M(b,T(.3,.5,-.62),RZ(18),S(.16,1,.04)),'#c8453d');
+  draw(box,M(b,T(-.1,.7,-.52),RZ(38),S(.1,1.9,.06)),'#12161f')}
  else{draw(ball,M(h,T(0,.11,-.07),S(.49,.47,.46)),hair);draw(ball,M(h,T(-.12,.34,.24),RZ(14),S(.34,.15,.2)),hair);draw(ball,M(h,T(0,.17,-.02),S(.5,.07,.475)),'#fff3dc');
   draw(box,M(b,T(.25,.75,-.5),RZ(-32),S(.13,1.9,.05)),'#c9d2da');draw(box,M(b,T(.52,1.17,-.5),RZ(-32),S(.5,.08,.1)),'#d9a531')}
  for(const x of[-1,1]){if(boss)draw(ball,M(h,T(x*.16,-.01,.4),RZ(x*18),S(.085,.045,.03)),'#ffd84a',3);else{draw(ball,M(h,T(x*.15,-.02,.4),S(.045,.066,.03)),'#241518');draw(ball,M(h,T(x*.25,-.15,.35),S(.07,.04,.03)),'#e88f7c')}
@@ -107,15 +112,11 @@ const person=(i,t)=>{
 const shadow=(x,z,w,y=.02)=>draw(quad,M(T(x,y,z),RX(-90),S(w,w,1)),'#000000',2);
 const FACE=[null,RX(0),RX(-90),RZ(90),RZ(-90),RX(90),RX(180)];
 const DP=n=>n>3?[[-.6,.1,15],[-.15,-.15,-30],[.3,.12,40],[.7,-.1,10]]:n===3?[[-.5,.1,15],[0,-.15,-30],[.5,.12,40]]:[[-.28,0,20],[.3,-.08,-35]];
-const cam=as=>{const s=SEAT[st.view],far=as<1.3?2.9:2.1;if(st.mode===2)return{e:[0,as<1.3?9.6:8.4,2],t:[0,0,.1]};
- const l=Math.hypot(s.x,s.z-CZ),ox=st.view===3?0:s.x/l,oz=st.view===3?-1:(s.z-CZ)/l,d=st.mode===1?far+1.9:far,y=st.mode===1?3.7:2.45;
- return{e:[s.x+ox*d+(st.mode===1?.9*oz:0),y+(st.view===3?.35:0),s.z+oz*d],t:st.view===3?[0,.35,.9]:[s.x*-.12,.5,-.9]}};
-let E,G,last=0,yaw=0,pit=0,drag,VP;
-cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!drag)return;yaw=Math.max(-50,Math.min(50,yaw+(e.clientX-drag[0])*.16));pit=Math.max(-20,Math.min(20,pit+(e.clientY-drag[1])*.12));drag=[e.clientX,e.clientY]};
-cv.onpointerup=cv.onpointercancel=()=>drag=null;
-const project=i=>{const s=SEAT[i],y=i===3?2.95:st.units[i]&&st.units[i].ghost?2.5:2.15,c=[0,1,3].map(r=>VP[r]*s.x+VP[4+r]*y+VP[8+r]*s.z+VP[12+r]);return c[2]<.3?null:[(c[0]/c[2]*.5+.5)*cv.clientWidth,(.5-c[1]/c[2]*.5)*cv.clientHeight]};
-const api={st,face,project,onframe:null,reset(){yaw=pit=0},
+// いつも真上から見る
+const cam=as=>({e:[0,as<1.3?Math.max(7.9,6.3/as):7.4,3.1],t:[0,0,as<1.3?.3:.2]});
+let E,G,last=0,VP;
+const project=i=>{const s=i===3?SEAT[3]:{x:SEAT[i].x*1.02,z:SEAT[i].z+.75},y=i===3?2.95:-.5,c=[0,1,3].map(r=>VP[r]*s.x+VP[4+r]*y+VP[8+r]*s.z+VP[12+r]);return c[2]<.3?null:[(c[0]/c[2]*.5+.5)*cv.clientWidth,(.5-c[1]/c[2]*.5)*cv.clientHeight]};
+const api={st,face,project,onframe:null,reset(){},
  throwDice(v,one){const p=DP(v.length);diceAt=v.map((n,j)=>({v:n,p:p[j],t:still||one!==undefined&&one!==j?1:-j*.08}))},
  fly(i){st.pile=true;fly={i,t:still?1:0}},shake(i){if(!still)shake[i]=1}};
 const frame=ms=>{
@@ -124,7 +125,7 @@ const frame=ms=>{
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
  const as=W/H,K=cam(as),k=still||!E?1:1-Math.exp(-dt*4.5);E=E?E.map((v,i)=>mix(v,K.e[i],k)):K.e;G=G?G.map((v,i)=>mix(v,K.t[i],k)):K.t;
  shake=shake.map(s=>Math.max(0,s-dt*2.4));
- VP=M(persp(Math.max(.52,.8/as),as),RX(-pit),RY(-yaw),look(E,G));
+ VP=M(persp(Math.max(.52,.8/as),as),look(E,G));
  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(.11,.07,.086,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(U.vp,false,VP);bound=null;alpha=1;
  room();
  if(E[1]<4.6){draw(shade,T(0,3.9,0),'#e0503f',3);draw(ball,M(T(0,3.92,0),S(.28,.2,.28)),'#fff0c4',3);draw(box,M(T(0,8,0),S(.04,7,.04)),'#2a1a1e')}
@@ -135,8 +136,8 @@ const frame=ms=>{
  if(st.units.length&&st.cur!==st.view){const s=SEAT[st.cur];draw(quad,M(T(s.x*.68,.03,CZ+(s.z-CZ)*.68),RX(-90),S(1.5,1.5,1)),'#000000',2)}
  gl.depthMask(true);gl.disable(gl.BLEND);
  for(let j=0;j<5;j++)quadCard(M(T(-1.45,.03+j*.025,-.55),RY(14),RX(-90)),backT,.9);
- if(st.pile&&!(fly&&fly.t<1))quadCard(M(T(0,.03,-.95),RY(SEAT[st.view].a-6),RX(-90)),faceT,1.05);
- if(fly&&fly.t<1){fly.t=Math.min(1,fly.t+dt/.6);const q=ease(fly.t),s=SEAT[fly.i];quadCard(M(T(mix(s.x*.8,0,q),mix(.8,.04,q)+Math.sin(q*Math.PI)*.5,mix(CZ+(s.z-CZ)*.8,-.95,q)),RY(mix(s.a,SEAT[st.view].a-6,q)),RX(mix(-15,-90,q))),faceT,1.05)}
+ if(st.pile&&!(fly&&fly.t<1))quadCard(M(T(0,.03,-.95),RY(-6),RX(-90)),faceT,1.05);
+ if(fly&&fly.t<1){fly.t=Math.min(1,fly.t+dt/.6);const q=ease(fly.t),s=SEAT[fly.i];quadCard(M(T(mix(s.x*.8,0,q),mix(.8,.04,q)+Math.sin(q*Math.PI)*.5,mix(CZ+(s.z-CZ)*.8,-.95,q)),RY(mix(s.a,-6,q)),RX(mix(-15,-90,q))),faceT,1.05)}
  gl.bindTexture(gl.TEXTURE_2D,diceT);
  diceAt.forEach((d,i)=>{d.t=Math.min(1,d.t+dt/.9);const q=Math.max(0,d.t),r=(1-q)**2,y=Math.abs(Math.cos(q*Math.PI*2.5))*(1-q)*1.5;
   draw(box,M(T(d.p[0]+r*(i?.9:-.9),.19+y,d.p[1]+.15+r*1.5),RY(d.p[2]+r*300),RX(r*900),RZ(r*620),FACE[d.v],S(.36,.36,.36)),'',1,[0,0,1/8,1])});
