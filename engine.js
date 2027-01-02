@@ -232,7 +232,6 @@ const begin=(G,i)=>{
  u.fx.forEach(f=>{if(f.next){delete f.next;f.turn=1}});
  const xd=sum(u,'xdie');u.fx=u.fx.filter(f=>f.k!=='xdie');
  G.dice=Array.from({length:(i===B?3:2)+xd},d6);ev(G,'dice');
- if(u.job==='盗賊'){const r=d6();say(G,`盗賊の能力の出目は${r}${r%2?'':'。道具カードを1枚引いた'}`);if(r%2===0)draw(G,i,1,true)}
  G.draws=i===B?2:1;G.phase=u.deck.length||G.tools.length?'draw':'main'};
 const end=G=>{const u=G.u[G.cur];u.fx=u.fx.filter(f=>!f.turn);if(G.win)return;begin(G,(G.cur+1)%4)};
 
@@ -258,7 +257,9 @@ const act=(G,a)=>{
  if(a.t==='sink'){const l=a.from==='tool'?G.tools:u.deck,k=a.from==='tool'?'sTool':'sOwn';if(u.job!=='占い師'||G.phase!=='draw')return'今は使えない';if(G.used[k])return'新しい一番上のカードは見られない';if(l.length<2)return'送っても同じカードになる';
   G.used[k]=1;l.unshift(l.pop());say(G,`占い師が${a.from==='tool'?'道具':'自分'}の山札の一番上を、一番下に送った`);return''}
  if(a.t==='draw'){if(G.phase!=='draw')return'今は引けない';
-  if(!draw(G,i,1,a.from==='tool')){if(u.deck.length||G.tools.length)return'その山札は空'}else say(G,`${u.job}は${a.from==='tool'?'道具カード':'カード'}を1枚引いた`);
+  // 勇者が道具を引くときは2枚、魔王は1枚
+  const tl=a.from==='tool',got=draw(G,i,tl&&i!==B?2:1,tl),sum2=G.dice.reduce((a,b)=>a+b,0);if(!got){if(u.deck.length||G.tools.length)return'その山札は空'}else say(G,`${u.job}は${tl?'道具カード':'カード'}を${got}枚引いた`);
+  if(u.job==='盗賊'&&got&&!tl)say(G,sum2%2?`盗賊の能力：合計${sum2}で奇数。道具は引けない`:`盗賊の能力：合計${sum2}で偶数。${draw(G,i,1,true)?'道具カードも1枚引いた':'でも道具の山札が0枚だった'}`);
   if(--G.draws<=0||!(u.deck.length||G.tools.length))G.phase='main';return''}
  if(G.phase!=='main')return'先にカードを引いてね';
  if(a.t==='play'){const key=u.hand[a.h];if(!key)return'カードがない';const w=why(G,key);if(w)return w;
@@ -340,8 +341,10 @@ const cpu=G=>{const i=G.cur,u=G.u[i];
   return{t:'pick',i:best(p.from,k=>p.type==='discard'?CARD[k].tool?4:CARD[k].c>13?3:CARD[k].c:CARD[k].tool?1:CARD[k].c>8?2:CARD[k].c)}}
  if(G.phase==='main'&&u.job==='ギャンブラー'&&!G.spent&&G.acts&&u.hp>10){const m=Math.min(...G.dice);if(m<=2)return{t:'reroll',die:G.dice.indexOf(m)}}
  if(G.phase==='draw'&&u.job==='占い師'){const o=u.deck[u.deck.length-1],t=G.tools[G.tools.length-1],mx=k=>Math.max(0,...(targets(G,i,k)||[undefined]).map(x=>value(G,i,k,x))),sO=G.used.sOwn,sT=G.used.sTool;
-  const bh=Math.max(0,...u.hand.filter(k=>!CARD[k].tool&&CARD[k].c<=avail(G)).map(mx)),so=!o?-1:sO?2.8:Math.max(0,(CARD[o].c<=avail(G)?mx(o):0)-bh)+.35*mx(o),st=!t?-1:sT?1.4:toolWish(G,i,t)?3.2:1.5;
-  if(!sO&&u.deck.length>1&&(Math.max(so,st)<2.8||so<st&&mx(o)<5))return{t:'sink',from:'own'};if(!sT&&st<2&&G.tools.length>1)return{t:'sink',from:'tool'};return{t:'draw',from:so>=st?'own':'tool'}}
+  const bh=Math.max(0,...u.hand.filter(k=>!CARD[k].tool&&CARD[k].c<=avail(G)).map(mx)),so=!o?-1:sO?2.8:Math.max(0,(CARD[o].c<=avail(G)?mx(o):0)-bh)+.35*mx(o),st=!t?-1:sT?3.6:(toolWish(G,i,t)?3.2:1.5)+2.2;
+  if(!sO&&u.deck.length>1&&(Math.max(so,st)<2.8||so<st&&mx(o)<5))return{t:'sink',from:'own'};if(!sT&&st<4&&G.tools.length>1)return{t:'sink',from:'tool'};return{t:'draw',from:so>=st?'own':'tool'}}
+ if(G.phase==='draw'&&i!==B){const jc=u.hand.filter(k=>!CARD[k].tool),ev2=u.job==='盗賊'&&G.dice.reduce((a,b)=>a+b,0)%2===0;
+  return{t:'draw',from:!u.deck.length||G.tools.length>1&&jc.some(k=>CARD[k].c<=avail(G))&&jc.length>=(ev2?5:3)?'tool':'own'}}
  if(G.phase==='draw')return{t:'draw',from:!u.deck.length||G.tools.length&&u.hand.length>=(i===B?6:4)&&rnd()<.7?'tool':'own'};
  if(i!==B&&!G.spent&&G.acts){const g=ghosts(G).find(x=>!G.ghostUsed[x]),m=Math.min(...G.dice);if(g!==undefined&&m<=3)return{t:'ghost',g,die:G.dice.indexOf(m)}}
  for(let h=0;h<u.hand.length;h++){const k=u.hand[h];if(!CARD[k].tool||why(G,k))continue;const w=toolWish(G,i,k);if(w&&w.tg===undefined){const l=targets(G,i,k);if(l)w.tg=l[0]}if(w)return{t:'play',h,...w}}

@@ -40,6 +40,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 .bar i{display:block;height:100%;background:var(--teal);transition:width .3s}
 .tag.boss .bar i{background:var(--red)}
 .tag small{display:block;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag small.fx,.fxn{font-weight:700}
+.up{color:#8fcbff!important}.down{color:#ff9d96!important}
 .num{position:absolute;left:0;top:0;font-size:34px;font-weight:900;color:#ff6a55;text-shadow:0 2px 0 #1d1216,0 0 8px #1d1216;pointer-events:none;animation:up 1s ease-out forwards}
 .num.heal{color:#7ff0c9}
 @keyframes up{from{margin-top:10px}70%{opacity:1}to{margin-top:-34px;opacity:0}}
@@ -132,11 +134,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 <div class="over" id="lobby" hidden><div class="box"><h2 id="lobT"></h2><p class="note">このパスワードを友達に送ってね</p><div id="lobS" style="margin-top:10px;max-height:52vh;overflow-y:auto"></div><p class="note" id="lobP"></p><div class="row"><button class="go" id="bGo">ゲームを始める</button><button id="bLeave">部屋を出る</button></div></div></div>
 <style>.fld{display:block;margin-top:10px;font-weight:700}.fld input{display:block;width:100%;margin-top:4px;min-height:48px;padding:0 14px;border-radius:12px;border:2px solid #6a4b56;background:#160d11;color:var(--cream);font:700 17px/1.2 inherit;font-family:inherit}.fld input:focus{outline:3px solid var(--teal)}</style>
 <div class="over" id="modal" hidden><div class="box" id="mbox" role="dialog"></div></div>
-<script src="cards.js?v=3"></script>
-<script src="engine.js?v=3"></script>
-<script src="scene.js?v=3"></script>
-<script src="config.js?v=3"></script>
-<script src="net.js?v=3"></script>
+<script src="cards.js?v=5"></script>
+<script src="engine.js?v=5"></script>
+<script src="scene.js?v=5"></script>
+<script src="config.js?v=5"></script>
+<script src="net.js?v=5"></script>
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -211,9 +213,12 @@ const num=(i,t,h)=>{const d=document.createElement('div');d.className='num'+(h?'
 const sync=()=>{shown=G.u.map(u=>({hp:u.hp,ghost:u.ghost}));if(sc){sc.st.units=G.u.map(u=>({job:u.job,ghost:u.ghost}));sc.st.cur=G.cur;sc.st.n=G.u.map(u=>u.hand.length)}tags()};
 
 /* ---------- 名札 ---------- */
+// かかっている本人にとって悪い効果（デバフ）か
+const isBad=f=>!!f.bad||f.k==='vuln'||f.k==='trap';
+const fxTag=l=>{if(!l.length)return'';const o=[...l.filter(isBad),...l.filter(f=>!isBad(f))],c=f=>`<small class="fx ${isBad(f)?'down':'up'}">${isBad(f)?'▼':'▲'}${esc(f.n)}</small>`;return o.slice(0,2).map(c).join('')+(o.length>2?`<small>ほか${o.length-2}つ</small>`:'')};
 $('tags').innerHTML=[0,1,2,3].map(i=>`<button class="tag" id="t${i}"></button>`).join('');
 const tags=(cur=sc?sc.st.cur:G.cur)=>{[0,1,2,3].forEach(i=>{const u=G.u[i],s=shown[i],el=$('t'+i);el.className='tag'+(i===B?' boss':'')+(cur===i?' on':'')+(s.ghost?' ghost':'');
- el.innerHTML=`<b><span>${u.job}</span><span>${s.ghost?'幽霊':s.hp}</span></b><span class="bar"><i style="width:${s.hp/u.max*100}%"></i></span>${room?`<small style="color:#fff3dc">${esc(who(i))}${owner(i)&&!room.p[owner(i)].on?'（切断中）':''}</small>`:''}${u.fx.length?`<small>${esc(u.fx.map(f=>f.n).join('・'))}</small>`:''}`;
+ el.innerHTML=`<b><span>${u.job}</span><span>${s.ghost?'幽霊':s.hp}</span></b><span class="bar"><i style="width:${s.hp/u.max*100}%"></i></span>${room?`<small style="color:#fff3dc">${esc(who(i))}${owner(i)&&!room.p[owner(i)].on?'（切断中）':''}</small>`:''}${fxTag(u.fx)}`;
  el.setAttribute('aria-label',`${u.job} 体力${s.hp}。くわしく見る`)});$('round').textContent=`${G.round}周目`};
 if(sc){sc.onframe=()=>{if(!G)return;const W=$('scene').clientWidth,H=$('scene').clientHeight,put=[];
  [0,1,2,3].forEach(i=>{const el=$('t'+i);if(i===viewer&&!sc.st.mode){el.style.transform=`translate(12px,${H-el.offsetHeight-46}px)`;el.style.visibility='';return}
@@ -222,7 +227,7 @@ if(sc){sc.onframe=()=>{if(!G)return;const W=$('scene').clientWidth,H=$('scene').
  sc.st.units=['戦士','騎士','僧侶','魔王'].map(job=>({job,ghost:false}));sc.st.view=1}
 else{$('tags').style.cssText='display:flex;flex-wrap:wrap;gap:6px;padding:60px 12px';document.querySelectorAll('.tag').forEach(t=>t.style.position='static')}
 $('tags').onclick=e=>{const b=e.target.closest('.tag');if(!b||!G)return;const i=+b.id[1],u=G.u[i];
- modal(`<h2>${u.job}　${u.ghost?'幽霊':`体力 ${u.hp} / ${u.max}`}</h2><p>${JOBS[u.job].ab}</p><p class="note">手札${u.hand.length}枚・山札${u.deck.length}枚${i<3?'・'+SEATN[i]:''}</p><div class="list">${u.fx.map(f=>`<p><b>${esc(f.n)}</b>　${fxText(f)}</p>`).join('')||'<p>今かかっている効果はない</p>'}</div><div class="row"><button data-x>とじる</button></div>`)};
+ modal(`<h2>${u.job}　${u.ghost?'幽霊':`体力 ${u.hp} / ${u.max}`}</h2><p>${JOBS[u.job].ab}</p><p class="note">手札${u.hand.length}枚・山札${u.deck.length}枚${i<3?'・'+SEATN[i]:''}</p><div class="list">${[...u.fx].sort((a,b)=>isBad(b)-isBad(a)).map(f=>`<p><b class="fxn ${isBad(f)?'down':'up'}">${isBad(f)?'▼':'▲'}${esc(f.n)}</b>　${fxText(f)}</p>`).join('')||'<p>今かかっている効果はない</p>'}</div><div class="row"><button data-x>とじる</button></div>`)};
 const fxText=f=>({red:`受けるダメージを毎回${f.v}減らす`,ward:`次に受けるダメージを${f.v}減らす`,cover:`${f.who==='all'?'仲間全員':G.u[f.who]&&G.u[f.who].job}をかばう（${f.v}減らす）`,atk:`${f.once?'次の攻撃':'攻撃'}のダメージ+${f.v}`,vuln:`次に受けるダメージ+${f.v}`,extra:'能力をもう1回使える',taunt:'魔王の攻撃はこの人に向かう',thorn:`ダメージを受けるたびに魔王へ${f.v}ダメージ`,spike:`攻撃してきた勇者に${f.v}ダメージ`,cost:`次の番、コスト-${f.v}`,noatk:'次の番、攻撃カードを使えない',half:'回復量が半分',regen:`次の番のはじめに${f.v}回復`,smoke:`攻撃されたとき、サイコロが${f.v}以上ならかわす`,ignore:'次の攻撃は、減らす効果を無視',plus:`${f.next?'次の番':'この番'}、使えるコスト+${f.v}`,poison:`次の番のはじめに${f.v}ダメージ`,trap:`次に攻撃したとき${f.v}ダメージ`,slow:'次の番、行動が1回になる',xdie:'次の番、コストのサイコロが1個増える',crit:`狩人の能力が${f.v}以下で発動`,grit:'倒れるダメージを受けても体力1で耐える'}[f.k]||'');
 
 /* ---------- 手元の画面 ---------- */
@@ -231,7 +236,7 @@ const render=()=>{if(!G)return;const u=G.u[viewer],my=!busy&&G.cur===viewer&&!pa
  const act=G.cur,dice=G.dice.map((d,j)=>`<span class="die">${d}</span>`).join(' ');
  $('stat').innerHTML=`<span>${G.u[act].job}の番${room&&!human(act)?`（${esc(who(act))}）`:''}</span>${dice}${G.dice.length?`<span>使えるコスト <b style="font-size:19px">${X.avail(G)}</b></span>`:''}<span class="acts">行動 あと${G.acts}回</span>`;
  let b='';
- if(my&&G.phase==='draw')b=`<button class="go" data-a="own" ${u.deck.length?'':'disabled'}>${viewer===B?'魔王カード':u.job+'カード'}を引く（残り${u.deck.length}）</button><button class="go" data-a="tool" ${G.tools.length?'':'disabled'}>道具カードを引く（残り${G.tools.length}）</button>${u.job==='占い師'?'<button data-a="peek">能力：山札の一番上を見る</button>':''}`;
+ if(my&&G.phase==='draw')b=`<button class="go" data-a="own" ${u.deck.length?'':'disabled'}>${viewer===B?'魔王カード':u.job+'カード'}を引く（残り${u.deck.length}）</button><button class="go" data-a="tool" ${G.tools.length?'':'disabled'}>道具カードを${viewer===B?'':'2枚'}引く（残り${G.tools.length}）</button>${u.job==='占い師'?'<button data-a="peek">能力：山札の一番上を見る</button>':''}`;
  else if(my&&G.phase==='main'){
   if(u.job==='魔法使い')b+=`<button data-a="mage" ${G.used.ab||!G.acts||!X.copies(G).length?'disabled':''}>能力：仲間のカードをまねする</button>`;
   if(u.job==='ギャンブラー')b+=`<button data-a="reroll" ${G.spent?'disabled':''}>能力：ダメージを受けて振り直す</button>`;
@@ -281,31 +286,38 @@ const pend=()=>{const p=G.pend;if(p.type==='roll')return rollBox(p);
  picker(p.title,p.from,i=>doit({t:'pick',i}))};
 // 占い師: 2つの山札の一番上を見て、引くか、一番下に送るかを選ぶ
 let peekOff='';
-const peek=()=>{const u=G.u[viewer],side=(t,l,from,used)=>{const k=l[l.length-1];return`<div><span>${t}（残り${l.length}）</span>${!k?'<div class="back">0枚</div>':used?'<div class="back" aria-label="見えないカード">？</div>':cardH(k,{h:''})}<button class="go" data-dr="${from}" ${k?'':'disabled'}>${used?'見ないで引く':'これを引く'}</button><button data-sk="${from}" ${used||l.length<2?'disabled':''}>${used?'送った':'一番下に送る'}</button></div>`};
+const peek=()=>{const u=G.u[viewer],side=(t,l,from,used)=>{const k=l[l.length-1];return`<div><span>${t}（残り${l.length}）</span>${!k?'<div class="back">0枚</div>':used?'<div class="back" aria-label="見えないカード">？</div>':cardH(k,{h:''})}<button class="go" data-dr="${from}" ${k?'':'disabled'}>${from==='tool'?(used?'見ないで2枚引く':'これ＋1枚を引く'):used?'見ないで引く':'これを引く'}</button><button data-sk="${from}" ${used||l.length<2?'disabled':''}>${used?'送った':'一番下に送る'}</button></div>`};
  modal(`<h2>占い師の能力</h2><p class="note" style="margin:0">使えるコスト${X.avail(G)}。送ったあとの新しいカードは見られない</p><div class="peek">${side('自分の山札',u.deck,'own',G.used.sOwn)}${side('道具の山札',G.tools,'tool',G.used.sTool)}</div><div class="row"><button data-x>手札を見てから決める</button></div>`,
  s=>{if(s.dr)doit({t:'draw',from:s.dr});else if(s.sk)doit({t:'sink',from:s.sk});else if('x'in s)peekOff=game+'-'+G.round;else $('modal').hidden=false})};
 // ギャンブラー: カードで振ったサイコロ
 const rollBox=p=>{const hp=G.u[viewer].hp;modal(`<h2>${esc(p.title)}</h2><p>${esc(CARD[p.key].x)}${p.key==='t18'?`<br>得意：${esc(CARD[p.key].plus)}`:''}</p><div class="dice2">${p.dice.map(d=>`<span>${d}</span>`).join('')}</div><div class="row"><button class="go" data-ok>この目でいく</button></div><p class="note">振り直すと、今の目の数だけダメージを受ける（体力${hp}）。何度でもできる</p><div class="row" style="margin-top:8px">${p.dice.map((d,j)=>`<button class="${d<hp?'':'hot'}" data-d="${j}">${p.dice.length>1?(j?'右の':'左の'):''}${d}を振り直す<br>${d}ダメージ${d<hp?'':'で倒れる'}</button>`).join('')}</div>`,s=>doit({t:'pick',i:s.d===undefined?-1:+s.d}))};
 const passScreen=()=>modal(`<h2>${G.cur===B?'魔王':'勇者チーム'}の番</h2><p>手札が見えないように、スマホを渡してね</p><div class="row"><button class="go" data-x>受け取った</button></div>`,()=>{pass=false;render()});
-const result=()=>{save();modal(`<h1>${G.win==='h'?'勇者の勝ち！':'魔王の勝ち！'}</h1><p style="margin-top:10px">${G.round}周で決着。${G.win==='h'?`残った勇者：${X.alive(G).map(i=>`${G.u[i].job}（体力${G.u[i].hp}）`).join('、')}`:`魔王の残り体力：${G.u[B].hp}`}</p><div class="row">${!room||room.host===net.uid?'<button class="go" data-r="again">もう1回</button>':''}<button data-r="top">はじめに戻る</button><button data-r="log">記録を見る</button></div>`,s=>{if(s.r==='again')room?startG():$('bStart').click();else if(s.r==='top')toTop();else logs(result)})};
+const result=()=>{save();modal(`<h1>${G.win==='h'?'勇者の勝ち！':'魔王の勝ち！'}</h1><p style="margin-top:10px">${G.round}周で決着。${G.win==='h'?`残った勇者：${X.alive(G).map(i=>`${G.u[i].job}（体力${G.u[i].hp}）`).join('、')}`:`魔王の残り体力：${G.u[B].hp}`}</p><div class="row">${!room||room.host===net.uid?'<button class="go" data-r="again">もう1回</button><button data-r="new">役職を選び直す</button>':''}<button data-r="top">${room?'部屋を出る':'はじめに戻る'}</button><button data-r="log">記録を見る</button></div>`,s=>{if(s.r==='again')room?startG():$('bStart').click();else if(s.r==='new')newGame();else if(s.r==='top')toTop();else logs(result)})};
+// 役職を選ぶところからやり直す
+const canNew=()=>!room||room.host===net.uid;
+const newGame=async()=>{if(room){try{await net.reset()}catch(e){$('say').textContent='うまくできなかった。もう1回ためしてね'}return}
+ game++;G=null;sel=null;try{localStorage.removeItem(KEY)}catch(e){}$('bResume').hidden=true;$('start').hidden=false;$('panel').hidden=true;$('modal').hidden=true;$('shown').hidden=true;drawSeats()};
+const askNew=()=>modal(`<h2>新しく始める？</h2><p>今のゲームは終わりになって、${room?'部屋のみんなが':''}役職を選ぶところに戻るよ。${room?'メンバーはそのまま':''}</p><div class="row"><button class="hot" data-ok>新しく始める</button><button data-x>やめる</button></div>`,s=>{if('ok'in s)newGame();else if(!busy)render()});
 const toTop=()=>{if(room)return leave();game++;G&&save();$('bResume').hidden=!load();$('start').hidden=false;$('panel').hidden=true;$('modal').hidden=true};
 const logs=(back,top=0)=>{modal(`<h2>記録</h2><p class="note" style="margin:0">線のついた言葉を押すと、説明が見られる</p><div class="list" id="logL">${G.log.slice(-120).reverse().map(t=>`<p>${link(t)}</p>`).join('')||'<p>まだ何もない</p>'}</div><div class="row"><button class="go" data-x>とじる</button></div>`,s=>{if(s.w){const y=$('logL').scrollTop;explain(s.w,()=>logs(back,y))}else if(back)back();else if(!busy)render()});$('logL').scrollTop=top;if(!top)$('mbox').querySelector('[data-x]').focus({preventScroll:true})};
 const rules=()=>modal(`<h2>遊び方</h2><div class="list">
 <p><b>勝ち負け</b>　勇者は魔王を倒せば勝ち。魔王は勇者3人を全員倒せば勝ち</p>
 <p><b>順番</b>　席A、席B、席C、魔王の順。勇者の席はランダム</p>
-<p><b>1. カードを引く</b>　勇者は1枚、魔王は2枚。自分の山札か、道具の山札から選ぶ</p>
+<p><b>1. カードを引く</b>　勇者は「職業カード1枚」か「道具カード2枚」のどちらか。魔王は、魔王カードと道具カードを合わせて2枚</p>
 <p><b>2. コスト</b>　番のはじめに振ったサイコロの合計（勇者2個、魔王3個）まで、カードを使える</p>
 <p><b>3. 行動</b>　勇者は1回、魔王は2回。カードを使うか、手札を1枚捨てて通常攻撃（勇者2、魔王3ダメージ）</p>
 <p><b>道具カード</b>　コストなしで、行動に数えない。何枚でも使える。得意な職業が使うと強くなる</p>
 <p><b>職業の能力</b>　名札を押すと、その職業の能力と、今かかっている効果が見られる</p>
+<p><b>名札の色</b>　<b class="up">▲青</b>はその人にとっていい効果、<b class="down">▼赤</b>は悪い効果</p>
 <p><b>カードの効果</b>　上の「カード」で自分の職業の全カードと残り枚数が見られる。記録や画面下の文の、線のついた言葉を押すと説明が出る</p>
 <p><b>魔王の体力</b>　ふだんは${JOBS['魔王'].max}。騎士がいると+${JOBS['騎士'].up}、狩人がいると+${JOBS['狩人'].up}</p>
 <p><b>幽霊</b>　倒れた勇者は、1周に1回、仲間のサイコロを1個振り直せる（仲間がカードを使う前だけ）</p>
+<p><b>やり直す</b>　メニューの「新しく始める」で、役職を選ぶところに戻る。オンラインでは部屋を建てた人だけが押せる</p>
 <p><b>山札が0枚</b>　番のはじめに2ダメージ</p>
 <p><b>細かい決まり</b>　ダメージは最低1。同じ名前の効果は重ならない。体力は最初の数より増えない。全員への攻撃についた強化は半分になる</p>
 </div><div class="row"><button class="go" data-x>とじる</button></div>`);
 $('bRule').onclick=rules;
-$('bMenu').onclick=()=>{if(G&&!$('start').hidden)return;modal(`<h2>メニュー</h2><div class="row" style="flex-direction:column"><button data-m="log">記録を見る</button><button data-m="rule">遊び方</button><button data-m="top">はじめの画面へ（あとで戻れる）</button><button data-x>とじる</button></div>`,s=>{if(s.m==='log')logs();else if(s.m==='rule')rules();else if(s.m==='top')toTop();else if(!busy&&G.pend)pend()})};
+$('bMenu').onclick=()=>{if(G&&!$('start').hidden)return;modal(`<h2>メニュー</h2><div class="row" style="flex-direction:column"><button data-m="log">記録を見る</button><button data-m="rule">遊び方</button>${canNew()?'<button data-m="new">新しく始める（役職を選び直す）</button>':''}<button data-m="top">${room?'部屋を出る（最後の1人なら部屋は消える）':'はじめの画面へ（あとで戻れる）'}</button><button data-x>とじる</button></div>`,s=>{if(s.m==='log')logs();else if(s.m==='rule')rules();else if(s.m==='new')askNew();else if(s.m==='top')toTop();else if(!busy&&G.pend)pend()})};
 $('bSpeed').onclick=()=>{fast=!fast;$('bSpeed').textContent=fast?'はやい':'ふつう'};
 $('bView').onclick=()=>{if(sc){sc.st.mode=(sc.st.mode+1)%3;sc.reset();$('bView').textContent=['視点','後ろ','真上'][sc.st.mode]}};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!==null){sel=null;render()}});
@@ -313,15 +325,18 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&sel!==null){sel=null;render(
 const LAST='maou-room',last=()=>{try{return JSON.parse(localStorage.getItem(LAST))}catch(e){return null}},setLast=v=>{try{localStorage.setItem(LAST,JSON.stringify(v))}catch(e){}};
 const online=typeof FIREBASE!=='undefined'&&FIREBASE||location.hash==='#local';
 const pack=()=>({id:gid,rev,by:net.uid,s:JSON.stringify({...G,ev:[],log:G.log.slice(-80)}),ev:JSON.stringify(G.ev)});
-const push=async()=>{rev++;const g=gid,ok=await net.push(pack());if(!ok&&g===gid&&room){const n=await net.getG();inbox=[];rev=n.rev;G=JSON.parse(n.s);$('say').textContent='ほかの人の操作と重なったから、最新の状態に戻したよ';if(!busy)loop()}};
+const push=async()=>{rev++;const g=gid,ok=await net.push(pack());if(!ok&&g===gid&&room){const n=await net.getG();if(!n||g!==gid)return;inbox=[];rev=n.rev;G=JSON.parse(n.s);$('say').textContent='ほかの人の操作と重なったから、最新の状態に戻したよ';if(!busy)loop()}};
 const apply=p=>{G=JSON.parse(p.s);G.ev=JSON.parse(p.ev);rev=p.rev;sel=null;$('detail').hidden=true};
-const onG=p=>{if(p.id!==gid){gid=p.id;rev=p.rev;inbox=[];$('lobby').hidden=true;boot(JSON.parse(p.s));return}if(p.rev<=rev||p.by===net.uid)return;inbox.push(p);if(!busy)loop()};
+const toLobby=()=>{gid='';rev=0;inbox=[];game++;G=null;sel=null;for(const k of['panel','modal','shown','detail'])$(k).hidden=true;$('lobby').hidden=false;lobby();$('lobS').scrollTop=0};
+const onG=p=>{if(!p){if(gid)toLobby();return}if(p.id!==gid){gid=p.id;rev=p.rev;inbox=[];$('lobby').hidden=true;boot(JSON.parse(p.s));return}if(p.rev<=rev||p.by===net.uid)return;inbox.push(p);if(!busy)loop()};
 let cpuJobs=['騎士','僧侶','戦士'];
 const team=()=>{const p=HJ.filter(j=>room.seat[JID[j]]),c=[...cpuJobs,...HJ].filter((j,i,l)=>l.indexOf(j)===i&&!p.includes(j)).slice(0,Math.max(0,3-p.length));return{p,c}};
 const startG=()=>{const{p,c}=team();if(p.length>3){$('lobP').textContent='勇者は3人まで。誰か1人、職業をやめてね';return}
  const g=X.create({heroes:[...p.map(job=>({job,human:true})),...c.map(job=>({job,human:false}))],boss:!!room.seat.b});gid=Math.random().toString(36).slice(2,10);G=g;G.ev=[];
  net.getG().then(async o=>{rev=o?o.rev+1:1;const ok=await net.push(pack());if(ok){$('lobby').hidden=true;boot(G)}else $('lobP').textContent='うまく始められなかった。もう1回押してね'})};
-const onRoom=r=>{const was=room;room={host:r.host,p:r.p,seat:r.seat};
+const gone=()=>{game++;net.drop();room=null;gid='';G=null;inbox=[];noRoom();for(const k of['lobby','modal','panel','shown'])$(k).hidden=true;$('start').hidden=false;$('netMsg').textContent='部屋がなくなったから、はじめの画面に戻ったよ'};
+const noRoom=()=>{setLast({name:(last()||{}).name,pw:''});$('bBack').hidden=true};
+const onRoom=r=>{if(!r.host||!r.p[net.uid])return gone();const was=room;room={host:r.host,p:r.p,seat:r.seat};
  for(const u in room.p)if(room.p[u].on)delete awayAt[u];else awayAt[u]=awayAt[u]||Date.now();
  if(!(room.p[room.host]||{}).on){const next=Object.entries(room.p).filter(x=>x[1].on).sort((a,b)=>a[1].j-b[1].j)[0];if(next&&next[0]===net.uid)net.takeHost()}
  if(!gid&&$('lobby').hidden){$('start').hidden=true;$('modal').hidden=true;$('lobby').hidden=false}
@@ -334,14 +349,14 @@ const lobby=()=>{$('lobT').textContent='パスワード：'+(last()||{}).pw;cons
  $('bGo').hidden=!h;if(!h)$('lobP').textContent+=`。${nm(room.host)}が始めるのを待ってね`};
 $('lobS').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.k)return pool(b.dataset.k);if(b.dataset.cpu!==undefined){const{p,c}=team(),i=+b.dataset.cpu;return pickJob('CPUの職業を選ぶ',c[i],[...p,...c],j=>{c[i]=j;cpuJobs=c;lobby()})}const s=b.dataset.s,mine=room.seat[s]===net.uid;const ok=await net.seat(s,!mine);if(!mine&&!ok)$('lobP').textContent='先に選ばれちゃった！'};
 $('bGo').onclick=startG;
-const leave=async()=>{game++;const n=net;room=null;gid='';G=null;inbox=[];$('lobby').hidden=true;$('modal').hidden=true;$('panel').hidden=true;$('start').hidden=false;$('bBack').hidden=!last();await n.leave()};
+const leave=async()=>{game++;const n=net;room=null;gid='';G=null;inbox=[];$('lobby').hidden=true;$('modal').hidden=true;$('panel').hidden=true;$('start').hidden=false;$('bBack').hidden=true;$('netMsg').textContent='';if(await n.leave())noRoom();else $('bBack').hidden=!(last()||{}).pw};
 $('bLeave').onclick=leave;
 const enter=async(kind,name,pw)=>{name=name.trim().slice(0,12);pw=pw.trim();$('netMsg').textContent='つないでいるよ…';
  if(!name||pw.length<4){$('netMsg').textContent='名前と、4文字以上のパスワードを入れてね';return}
  try{net=net||await(location.hash==='#local'?LocalNet():FirebaseNet(FIREBASE));const old=last();setLast({name,pw});gid='';rev=0;
-  try{await net[kind](pw,name,onRoom,onG)}catch(e){old&&setLast(old);throw e}$('netMsg').textContent=''}
+  try{await net[kind](pw,name,onRoom,onG)}catch(e){setLast(old||{name,pw:''});throw e}$('netMsg').textContent=''}
  catch(e){$('netMsg').textContent=/^[\x00-\x7f]*$/.test(e.message||'')?'つながらなかった。電波を確かめて、もう1回ためしてね':e.message;console.warn(e)}};
-if(online){$('netBox').hidden=false;$('bBack').hidden=!last();
+if(online){$('netBox').hidden=false;$('bBack').hidden=!(last()||{}).pw;
  $('netBox').onclick=e=>{const k=e.target.dataset.o;if(!k)return;const l=last()||{};if(k==='back')return enter('join',l.name,l.pw);
   modal(`<h2>${k==='create'?'部屋を建てる':'部屋に入る'}</h2><label class="fld">名前<input id="inName" maxlength="12" value="${esc(l.name||'')}" autocomplete="off"></label><label class="fld">部屋のパスワード（4文字以上）<input id="inPw" maxlength="24" autocomplete="off" autocapitalize="off"></label><p class="note">パスワードは友達と分けあう合言葉。ふだん使っているものは入れないでね</p><div class="row"><button class="go" data-go>${k==='create'?'建てる':'入る'}</button><button data-x>やめる</button></div>`,s=>{if('go'in s)enter(k,$('inName').value,$('inPw').value)})};
  setInterval(()=>{if(room&&G&&gid&&!busy&&!G.win&&!human(G.cur)&&iRun())loop()},2500)}
