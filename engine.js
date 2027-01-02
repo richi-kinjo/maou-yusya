@@ -13,9 +13,9 @@ const allies=(G,i)=>i===B?[B]:alive(G);
 const ghosts=G=>[0,1,2].filter(i=>G.u[i].hp<=0);
 
 const bossMax=l=>JOBS['魔王'].max+l.reduce((a,j)=>a+(JOBS[j].up||0),0);   // 魔王の体力はチームで変わる
-const create=seats=>{                        // seats: [{job,human}] 勇者3人。席順はここで混ぜる
+const create=seats=>{                        // seats: {heroes:[{job,human}]×3, boss, order}。order が true なら並べた順に席A・B・C、なければ混ぜる
  const mk=(job,human)=>{const deck=build(DECKS[job].map(c=>[c[0],c[4]]));const n=job==='魔王'?7:5;return{job,human,hp:job==='魔王'?bossMax(seats.heroes.map(x=>x.job)):JOBS[job].max,max:job==='魔王'?bossMax(seats.heroes.map(x=>x.job)):JOBS[job].max,hand:deck.splice(0,n),deck,disc:[],fx:[],hit:false,ghost:false}};
- const h=shuffle(seats.heroes.slice()).map(s=>mk(s.job,s.human));
+ const h=(seats.order?seats.heroes:shuffle(seats.heroes.slice())).map(s=>mk(s.job,s.human));
  const G={u:[...h,mk('魔王',seats.boss)],tools:build(TOOLS.map(t=>[t[0],t[3]])),tdisc:[],cur:0,round:1,phase:'',dice:[],spent:0,plus:0,acts:0,draws:0,used:{},pend:null,win:'',log:[],ev:[]};
  begin(G,0);return G};
 
